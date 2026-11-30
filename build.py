@@ -8,10 +8,34 @@ import hashlib, json, os, re, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.expanduser('~/.claude/scratch/month-ledger/month-ledger.html')
-OUT = os.path.join(HERE, 'docs')  # GitHub Pages serves this folder
+# OUT_DIR and SYNC_CONFIG let a test build point somewhere else (for example at a local stand-in server)
+OUT = os.environ.get('OUT_DIR') or os.path.join(HERE, 'docs')  # GitHub Pages serves docs/
+SYNC_CONFIG = os.environ.get('SYNC_CONFIG') or os.path.join(HERE, 'sync', 'config.json')
 ICONS = ['icon-32.png', 'icon-180.png', 'icon-192.png', 'icon-512.png']
 
 page = open(SRC, encoding='utf-8').read()
+
+# Shared ledger: the app-only sync layer. It is pasted inside the page's own script block, after the page has
+# started, so it can use the page's state and helpers. sync/config.json holds the project URL and its
+# publishable key; both are public by design (the key only reaches what the database function allows).
+# Without that file the app is built exactly as before, with no sharing.
+if os.path.exists(SYNC_CONFIG):
+    cfg = json.load(open(SYNC_CONFIG))
+    assert not cfg['key'].startswith('sb_secret') and not cfg['key'].startswith('eyJ'), 'use the publishable key, never a secret or legacy key'
+    js = open(os.path.join(HERE, 'sync', 'sync.js'), encoding='utf-8').read()
+    js = js.replace('__SY_URL__', cfg['url'].rstrip('/')).replace('__SY_KEY__', cfg['key'])
+    # every page name the sync layer leans on must still exist; fail the build loudly if the page moved on
+    for need in ('function saveLocal(', 'function vSettings(', 'const loadSettings=', 'function clean(', 'const STATUS=',
+                 'const allTx=', 'const ymOf=', 'const sic=', '<div class="setw">', 'Budgets, categories and currency stay.',
+                 "people:'", 'function rebuild(', 'const setFmt=', 'function render('):
+        assert need in page, 'page no longer has: ' + need
+    start = 'applyTheme();rebuild();setFmt();route();connect();\n}\n</script>'
+    assert page.count(start) == 1, 'page start-up line not found'
+    page = page.replace(start, 'applyTheme();rebuild();setFmt();route();connect();\n' + js + '}\n</script>')
+    sheet = open(os.path.join(HERE, 'sync', 'sheet.html'), encoding='utf-8').read()
+    assert page.count('\n<script>') == 1, 'expected one script block in the page'
+    i = page.index('\n<script>')
+    page = page[:i] + '\n' + sheet + page[i:]
 
 # artifact-only head lines: the viewer hint and the web font (the iPhone uses SF, and the app must work offline)
 page = page.replace('<meta name="claude:viewport-fit-sides" content="cover">\n', '')
@@ -27,6 +51,8 @@ button,a,label,input,select,summary{touch-action:manipulation}
 main{padding-top:calc(24px + env(safe-area-inset-top,0px))}
 @media(min-width:860px){.side{top:calc(12px + env(safe-area-inset-top,0px))}}
 @media(max-width:600px){dialog{max-height:calc(100svh - 20px - env(safe-area-inset-top,0px) - var(--kb,0px))}}
+.sbody{display:grid;gap:18px}
+.fr .scode{font:13px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0;text-transform:uppercase}
 """
 head_end = page.index('</style>') + len('</style>')
 head_part, body_part = page[:head_end].replace('</style>', APP_CSS + '</style>'), page[head_end:]
