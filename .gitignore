@@ -1,0 +1,3 @@
+.DS_Store
+# the global ignore hides docs/, but GitHub Pages serves the app from it
+!docs/
