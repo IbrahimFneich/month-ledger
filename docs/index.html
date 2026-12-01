@@ -385,6 +385,14 @@ dialog form{--fp:16px;padding:6px var(--fp) 22px}
 .dh{padding-top:2px}
 dialog form::before{content:"";justify-self:center;width:36px;height:5px;border-radius:3px;background:var(--line);margin-bottom:-6px}
 }
+/* who added an entry: a small name tag under the amount; the switch above a list narrows it to one person */
+.rr{display:grid;justify-items:end;gap:1px}
+.by{font-style:normal;font-size:12px;font-weight:600;line-height:18px;padding:0 8px;border-radius:999px;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 55%,var(--ink))}
+.pf{display:flex;max-width:440px;margin:0 0 14px}
+.pf button{flex:1;height:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.byseg{flex:1;max-width:260px;margin-left:auto;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.byseg span{display:block;line-height:34px;text-align:center;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wpick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 4px}
 img{max-width:100%}
 button,a,label,input,select,summary{touch-action:manipulation}
 main{padding-top:calc(24px + env(safe-area-inset-top,0px))}
@@ -429,6 +437,7 @@ main{padding-top:calc(24px + env(safe-area-inset-top,0px))}
     <div class="gl">
       <label class="fr"><span>Date</span><input id="f-d" type="date"></label>
       <label class="fr"><span>Note</span><input id="f-n" maxlength="120" autocomplete="off" placeholder="Optional"></label>
+      <div class="fr" id="f-byr" hidden><span>By</span><div id="f-by" class="seg2 byseg" role="radiogroup" aria-label="Whose entry"></div></div>
     </div>
     <p id="f-err" class="err" hidden></p>
     <button type="button" id="f-del" class="drow" hidden>Delete</button>
@@ -476,6 +485,15 @@ main{padding-top:calc(24px + env(safe-area-inset-top,0px))}
     <textarea id="x-t" class="xt" spellcheck="false" autocomplete="off" aria-labelledby="xdh"></textarea>
     <p id="x-err" class="err" hidden></p>
     <button type="button" id="x-go" class="drow tint">Copy</button>
+  </form>
+</dialog>
+
+<dialog id="wd" aria-labelledby="wdh">
+  <form id="wf" novalidate>
+    <div class="dh"><button type="button" class="cb" data-act="close" aria-label="Cancel"><span data-ic="x"></span></button><h2 id="wdh" tabindex="-1" autofocus>Using as</h2><button class="cb primary" aria-label="Save"><span data-ic="check"></span></button></div>
+    <p class="foot xhelp">Your name goes on every entry added from this device, so everyone who shares the ledger sees who added what.</p>
+    <div class="gl"><label class="fr"><span>Name</span><input id="w-n" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Your first name"></label></div>
+    <div id="w-p" class="wpick" hidden></div>
   </form>
 </dialog>
 <dialog id="sd" aria-labelledby="sdh">
@@ -608,6 +626,7 @@ gym:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
 pill:'<rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.5 9.5 5 5"/>',
 sparkle:'<path d="M12 3.5c.6 4.2 2.3 5.9 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.6 5.9-2.3 6.5-6.5z"/><path d="M18.5 15.5v4M16.5 17.5h4"/>',
 paw:'<circle cx="7" cy="10" r="1.6"/><circle cx="10.5" cy="6.5" r="1.6"/><circle cx="13.5" cy="6.5" r="1.6"/><circle cx="17" cy="10" r="1.6"/><path d="M12 11.5c-2.5 0-5 3.5-5 5.5 0 1.6 1.3 2.5 2.8 2.2l2.2-.4 2.2.4c1.5.3 2.8-.6 2.8-2.2 0-2-2.5-5.5-5-5.5z"/>',
+person:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>',
 people:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0M16 5a3 3 0 0 1 0 6M17.5 14a5 5 0 0 1 3 5.5"/>',
 leaf:'<path d="M5 19c0-8 5-13.5 14.5-14.5C19 14 13 19 5 19z"/><path d="M5 19c3-4 6-6.5 9.5-8.5"/>',
 globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',
@@ -662,6 +681,9 @@ const chip=c=>`<span class="ic" style="color:${c.col};background:${c.col}1f">${i
 let S={currency:'USD',budgets:{},cats:{},months:{}};
 const TK='month-ledger-theme';
 let theme='system';try{theme=localStorage.getItem(TK)||'system'}catch(e){}
+// who is using this copy: kept on this device only, and written on the entries added from it
+const WK='month-ledger-who',PCOL=['#0a84ff','#e85aad','#ff9f0a','#34c759','#7048e8','#1098ad'];
+let who='',only='',P=[];try{who=(localStorage.getItem(WK)||'').trim().slice(0,20)}catch(e){}
 const applyTheme=()=>{const r=document.documentElement;if(theme==='light'||theme==='dark')r.dataset.mode=theme;else delete r.dataset.mode};
 let cEdit=null,cDelArmed=false;
 const openG=new Set();
@@ -680,12 +702,17 @@ const signed=n=>(n>0?'+':'')+money(n);
 const short=n=>n>=1e6?r1(n/1e6)+'M':n>=1e4?r1(n/1e3)+'k':n.toLocaleString(undefined,{maximumFractionDigits:n<100?2:0});
 const items=m=>Object.values(S.months[m]||{});
 const allTx=()=>Object.values(S.months).flatMap(o=>Object.values(o));
+// everyone named on an entry plus this device's person, in one fixed order so each keeps a colour
+const people=()=>[...new Set([who,...allTx().map(t=>t.by)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+// the views read entries through vis(): `only` narrows them to one person. Saving never goes through it.
+const vis=a=>only?a.filter(t=>t.by===only):a;
+const badge=n=>n?`<i class="by" style="--c:${PCOL[Math.max(0,P.indexOf(n))%PCOL.length]}">${esc(n)}</i>`:'';
 const total=(a,k)=>r2(a.filter(t=>t.k===k).reduce((s,t)=>s+t.a,0));
 const findTx=id=>{for(const m in S.months)if(S.months[m][id])return S.months[m][id];return null};
 const newId=()=>Date.now().toString(36)+(seq++).toString(36)+Math.random().toString(36).slice(2,6);
 const defaultSel=()=>{const t=dkey(new Date());return ymOf(t)===cur?t:cur+'-01'};
 
-function clean(raw){const o={};for(const [id,t] of Object.entries(raw||{})){if(!t||typeof t!=='object')continue;const a=Number(t.a);if(!(a>0)||!/^\d{4}-\d{2}-\d{2}$/.test(String(t.d)))continue;o[id]={id:String(id),k:t.k==='i'?'i':'e',a:r2(a),c:String(t.c||''),d:String(t.d),n:String(t.n||'').slice(0,120)}}return o}
+function clean(raw){const o={};for(const [id,t] of Object.entries(raw||{})){if(!t||typeof t!=='object')continue;const a=Number(t.a);if(!(a>0)||!/^\d{4}-\d{2}-\d{2}$/.test(String(t.d)))continue;o[id]={id:String(id),k:t.k==='i'?'i':'e',a:r2(a),c:String(t.c||''),d:String(t.d),n:String(t.n||'').slice(0,120)};const by=typeof t.by==='string'?t.by.trim().slice(0,20):'';if(by)o[id].by=by}return o}
 function cleanBudgets(b){const o={};for(const c of kinds('e')){const v=Number(b&&b[c.id]);if(v>0)o[c.id]=r2(v)}return o}
 // the previous version grouped categories by a shared `g` name; turn each group into a main category and move its budget there
 const OLDG={'Online':'online','Bills':'bills','Car & Moto':'auto','Giving':'giving'};
@@ -784,10 +811,11 @@ const fig=(l,t,cls,n)=>`<div class="fig3"><span>${l}</span><b class="${cls}" sty
 const sum3=tx=>{const i=total(tx,'i'),e=total(tx,'e'),b=r2(i-e),t=[i,e?-e:0,b].map(money),n=Math.max(...t.map(wid));return `<div class="sum3${n>11?' rows':''}">${fig('Income',t[0],'pos',n)}${fig('Expenses',t[1],e?'neg':'',n)}${fig('Balance',t[2],b<0?'neg':'pos',n)}</div>`};
 const monthBar=()=>`<div class="mbar"><button class="ib" type="button" data-act="prev" aria-label="Previous month">${icon('chevL')}</button><span class="mt">${esc(monthName(cur))}</span><button class="ib" type="button" data-act="next" aria-label="Next month">${icon('chevR')}</button></div>`;
 const addBtn=()=>`<button class="btn primary" type="button" data-act="add" ${readOnly?'disabled':''}>${icon('plus')}<span>Add</span></button>`;
-const row=t=>{const c=cat(t.c);return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}">${chip(c)}<span><span class="rn">${esc(c.name)}</span><span class="rs">${c.p?esc(cat(c.p).name)+' · ':''}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="ra ${t.k==='i'?'pos':'neg'}">${esc(t.k==='i'?'+'+money(t.a):money(-t.a))}</span></button>`};
+const row=t=>{const c=cat(t.c);return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}">${chip(c)}<span><span class="rn">${esc(c.name)}</span><span class="rs">${c.p?esc(cat(c.p).name)+' · ':''}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra ${t.k==='i'?'pos':'neg'}">${esc(t.k==='i'?'+'+money(t.a):money(-t.a))}</span>${badge(t.by)}</span></button>`};
+const whoBar=()=>P.length>1?`<div class="segc pf" role="group" aria-label="Whose entries">${[['','Everyone'],...P.map(p=>[p,p])].map(([v,l])=>`<button type="button" data-act="only" data-p="${esc(v)}" aria-pressed="${only===v}">${esc(l)}</button>`).join('')}</div>`:'';
 
 function vCalendar(){
-  const tx=items(cur),by={};
+  const tx=vis(items(cur)),by={};
   for(const t of tx){const o=by[t.d]||(by[t.d]={i:0,e:0});o[t.k]+=t.a}
   const maxE=Math.max(0,...Object.values(by).map(o=>o.e));
   const first=parseD(cur).getDay(),n=daysIn(cur),today=dkey(new Date());
@@ -800,10 +828,10 @@ function vCalendar(){
   cells+='<div class="cell pad"></div>'.repeat((7-(first+n)%7)%7);
   const wk=[0,1,2,3,4,5,6].map(i=>`<span>${esc(new Intl.DateTimeFormat(undefined,{weekday:'narrow'}).format(new Date(2024,0,7+i)))}</span>`).join('');
   return `<header class="vh"><div class="vt"><h1>${esc(monthName(cur))}</h1></div><div class="hc"><span class="gpair"><button class="ib" type="button" data-act="prev" aria-label="Previous month">${icon('chevL')}</button><button class="ib" type="button" data-act="next" aria-label="Next month">${icon('chevR')}</button></span><button class="btn" type="button" data-act="today">Today</button>${addBtn()}</div></header>
-  <div class="calwrap"><div><div class="wk">${wk}</div><div class="grid">${cells}</div>${sum3(tx)}</div><aside class="day card">${dayPanel()}</aside></div>`;
+  ${whoBar()}<div class="calwrap"><div><div class="wk">${wk}</div><div class="grid">${cells}</div>${sum3(tx)}</div><aside class="day card">${dayPanel()}</aside></div>`;
 }
 function dayPanel(){
-  const list=items(cur).filter(t=>t.d===sel).sort((a,b)=>(a.k===b.k?b.a-a.a:a.k==='i'?-1:1));
+  const list=vis(items(cur)).filter(t=>t.d===sel).sort((a,b)=>(a.k===b.k?b.a-a.a:a.k==='i'?-1:1));
   const net=r2(total(list,'i')-total(list,'e'));
   let body;
   if(list.length)body=`<div class="rows">${list.map(row).join('')}</div>`;
@@ -814,8 +842,8 @@ function dayPanel(){
 
 function txBody(){
   const ql=q.trim().toLowerCase();
-  const list=items(cur).filter(t=>{const c=cat(t.c);return !ql||c.name.toLowerCase().includes(ql)||(c.p&&cat(c.p).name.toLowerCase().includes(ql))||t.n.toLowerCase().includes(ql)}).sort((a,b)=>b.d.localeCompare(a.d)||b.a-a.a);
-  if(!list.length)return `<p class="mute" style="padding:8px 4px">${ql?'No entries match "'+esc(q.trim())+'" in this month.':'Nothing logged in '+esc(monthName(cur))+' yet.'}</p>`;
+  const list=vis(items(cur)).filter(t=>{const c=cat(t.c);return !ql||c.name.toLowerCase().includes(ql)||(c.p&&cat(c.p).name.toLowerCase().includes(ql))||t.n.toLowerCase().includes(ql)}).sort((a,b)=>b.d.localeCompare(a.d)||b.a-a.a);
+  if(!list.length)return `<p class="mute" style="padding:8px 4px">${ql?'No entries match "'+esc(q.trim())+'" in this month.':'Nothing '+(only?'from '+esc(only):'logged')+' in '+esc(monthName(cur))+' yet.'}</p>`;
   let out='',last='';
   for(const t of list){
     if(t.d!==last){last=t.d;const dl=list.filter(x=>x.d===t.d),n=r2(total(dl,'i')-total(dl,'e'));out+=`${out?'</div>':''}<div class="dgh"><span>${esc(fmt(t.d,{weekday:'short',month:'short',day:'numeric'}))}</span><span class="${n<0?'neg':'pos'}">${esc(signed(n))}</span></div>`+'<div class="gl rows">'}
@@ -826,7 +854,7 @@ function txBody(){
 function vTransactions(){
   return `<header class="vh"><h1>Transactions</h1><div class="hc">${addBtn()}</div></header>
   <div class="tools"><label class="search">${icon('search')}<input id="q" type="search" placeholder="Search categories and notes" value="${esc(q)}" aria-label="Search this month"></label>${monthBar()}</div>
-  ${sum3(items(cur))}<div id="txbody">${txBody()}</div>`;
+  ${whoBar()}${sum3(vis(items(cur)))}<div id="txbody">${txBody()}</div>`;
 }
 
 function group(arr){const m={};for(const t of arr)m[t.c]=r2((m[t.c]||0)+t.a);return Object.entries(m).map(([id,v])=>({c:cat(id),v})).sort((a,b)=>b.v-a.v)}
@@ -855,7 +883,7 @@ function vCharts(){
   const now=new Date();let from,to,label;
   if(period==='30'){from=dkey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-29));to=dkey(now);label='Past 30 days'}
   else{from=cur+'-01';to=cur+'-'+pad(daysIn(cur));label=monthName(cur)}
-  const tx=allTx().filter(t=>t.d>=from&&t.d<=to),inc=total(tx,'i'),exp=total(tx,'e'),bal=r2(inc-exp);
+  const tx=vis(allTx()).filter(t=>t.d>=from&&t.d<=to),inc=total(tx,'i'),exp=total(tx,'e'),bal=r2(inc-exp);
   const byE=roll(group(tx.filter(t=>t.k==='e'))),byI=roll(group(tx.filter(t=>t.k==='i')));
   const days=[],perDay={};
   for(let d=parseD(from);dkey(d)<=to;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1))days.push(dkey(d));
@@ -867,7 +895,7 @@ function vCharts(){
   const bars=days.map(k=>{const v=perDay[k]||0;return `<button type="button" class="bar${k===pick?' on':''}" data-act="bar" data-day="${k}" aria-label="${esc(fmt(k,{month:'short',day:'numeric'})+', '+money(v))}"><i style="height:${maxV?(v/maxV*100).toFixed(1):0}%"></i></button>`}).join('');
   const seg=(p,l)=>`<button type="button" data-act="seg" data-p="${p}" aria-pressed="${period===p}">${l}</button>`;
   return `<header class="vh"><h1>Charts</h1><div class="hc"><div class="segc">${seg('month','Month')}${seg('30','Past 30 days')}</div>${period==='month'?monthBar():''}</div></header>
-  <div class="cg">
+  ${whoBar()}<div class="cg">
    <section class="card tall"><h2>${esc(finding)}</h2><p class="mute small">Expenses by category, ${esc(label)}</p>
     <div class="dwrap">${donut(byE,exp)}<div>${byE.length?byE.map(p=>crow(p,exp)).join(''):'<p class="mute">Add an expense to see where the money goes.</p>'}</div></div></section>
    <section class="card"><h2>Balance</h2><p class="mute small">${esc(label)}</p><p class="big ${bal<0?'neg':'pos'}">${fitS(signed(bal))}</p>
@@ -919,6 +947,7 @@ function vSettings(){
   return `<header class="vh"><h1>Settings</h1></header>
   <div class="setw">
    <div class="gl">
+    <div class="srow">${sic('person','#5856d6')}<span>Using as<span class="mute small" style="display:block">This name goes on the entries added here.</span></span><button class="btn" type="button" data-act="who">${who?esc(who):'Set name'}</button></div>
     <div class="srow">${sic('coins','#0b9b70')}<label for="cur">Currency</label><select id="cur" ${readOnly?'disabled':''}>${opts}</select></div>
     <div class="srow">${sic('sparkle','#5f3dc4')}<span>Appearance</span><div class="segc">${[['system','Auto'],['light','Light'],['dark','Dark']].map(([t,l])=>`<button type="button" data-act="theme" data-t="${t}" aria-pressed="${theme===t}">${l}</button>`).join('')}</div></div>
     <div class="srow">${sic('folder','#1098ad')}<span>Storage</span><span class="mute">${esc(STATUS[status])}</span></div>
@@ -958,6 +987,7 @@ function buildMag(){
     return `<span class="mnv" style="left:${n.offsetLeft}px;top:${n.offsetTop}px;width:${n.offsetWidth}px;height:${n.offsetHeight}px">${n.innerHTML}</span>`}).join('');
 }
 function render(){
+  P=people();if(only&&!P.includes(only))only='';
   document.querySelectorAll('.nv').forEach(n=>n.classList.toggle('on',n.dataset.v===view));moveLens();
   for(const v of VIEWS)$('#v-'+v).hidden=v!==view;
   $('#v-'+view).innerHTML={calendar:vCalendar,transactions:vTransactions,charts:vCharts,budgets:vBudgets,settings:vSettings}[view]();
@@ -1047,6 +1077,9 @@ function openTx(id){
   $('#f-d').value=t?t.d:sel;
   $('#f-n').value=t?t.n:'';
   chips(f.elements.k.value,t?t.c:null);
+  // with two or more people the form says whose entry it is; a new one starts as this device's person
+  const bs=t?t.by||'':who;$('#f-byr').hidden=P.length<2;
+  $('#f-by').innerHTML=P.length<2?'':P.map(p=>`<label><input type="radio" name="by" value="${esc(p)}"${p===bs?' checked':''}><span>${esc(p)}</span></label>`).join('');
   $('#f-del').hidden=!t;$('#f-del').textContent='Delete';$('#f-cur').textContent=S.currency;
   $('#f-err').hidden=true;
   $('#txd').showModal();
@@ -1062,6 +1095,8 @@ $('#txf').addEventListener('submit',e=>{
   if(!(a>0))return fail($('#f-err'),'Enter an amount above zero.');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return fail($('#f-err'),'Pick a date.');
   const t={id:editing?editing.id:newId(),k,a,c:picked?picked.value:kinds(k)[0].id,d,n:$('#f-n').value.trim().slice(0,120)};
+  const br=f.querySelector('input[name=by]:checked'),by=br?br.value:f.querySelector('input[name=by]')?'':(editing?editing.by:who)||'';
+  if(by)t.by=by;
   if(editing&&ymOf(editing.d)!==ymOf(d)){removeTx(editing);persist(ymOf(editing.d))}
   const m=ymOf(d);(S.months[m]||(S.months[m]={}))[t.id]=t;persist(m);
   sel=d;cur=m;$('#txd').close();render();
@@ -1078,6 +1113,19 @@ $('#bf').addEventListener('submit',e=>{
   S.budgets[bCat]=a;persist('settings');$('#bd').close();render();
 });
 $('#b-del').addEventListener('click',()=>{delete S.budgets[bCat];persist('settings');$('#bd').close();render()});
+// the name sheet: type a name, or tap one that is already on entries in this ledger
+function openWho(){
+  const others=P.filter(p=>p!==who),box=$('#w-p');$('#w-n').value=who;
+  box.hidden=!others.length;box.innerHTML='<span class="mute small">Already in this ledger</span>'+others.map(p=>`<button type="button" class="pill" data-act="whopick" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+  $('#wd').showModal();
+}
+$('#wf').addEventListener('submit',e=>{
+  e.preventDefault();
+  const v=$('#w-n').value.trim().replace(/\s+/g,' ').slice(0,20);
+  who=P.find(p=>p.toLowerCase()===v.toLowerCase())||v;      // the spelling already in the ledger wins, so one person stays one name
+  try{who?localStorage.setItem(WK,who):localStorage.removeItem(WK)}catch(_){}
+  $('#wd').close();render();
+});
 // export copies everything as text; import replaces everything with pasted text, after a second tap
 let xMode='export',xArmed=null;
 function openX(m){
@@ -1156,7 +1204,7 @@ function addSample(){
   const now=new Date(),lim=ymOf(dkey(now))===cur?now.getDate():daysIn(cur);
   const rows=[[1,'i','salary',4800,'Monthly salary'],[2,'e','rent',1200,'Apartment'],[3,'e','groc',62.4,'Weekly shop'],[4,'e','trans',24,'Fuel'],[5,'e','dine',18.5,'Lunch with the team'],[6,'e','util',96,'Electricity'],[7,'e','groc',32,'Bakery and fruit'],[8,'e','fun',34,'Cinema'],[9,'e','health',60,'Pharmacy'],[10,'e','groc',80,'Weekly shop'],[10,'e','trans',24,'Taxi'],[12,'e','edu',15,'Online course'],[13,'e','dine',26,'Dinner out'],[14,'e','cloth',48,'Two T-shirts'],[15,'i','gift',150,'Birthday gift'],[16,'e','util',45,'Internet'],[17,'e','groc',70,'Weekly shop'],[19,'e','fun',22,'Concert stream'],[20,'e','trans',30,'Train pass'],[22,'e','dine',19,'Coffee and cake'],[24,'e','groc',54,'Weekly shop'],[26,'e','health',28,'Gym day pass'],[28,'e','other',12,'Stationery']];
   const m=S.months[cur]||(S.months[cur]={});
-  for(const r of rows)if(r[0]<=lim){const id=newId();m[id]={id,k:r[1],c:r[2],a:r[3],d:cur+'-'+pad(r[0]),n:r[4]+' (sample)'}}
+  for(const r of rows)if(r[0]<=lim){const id=newId();m[id]={id,k:r[1],c:r[2],a:r[3],d:cur+'-'+pad(r[0]),n:r[4]+' (sample)'};if(who)m[id].by=who}
   if(!Object.keys(m).length)delete S.months[cur];
   if(!Object.keys(S.budgets).length){S.budgets={groc:300,trans:100,fun:80,dine:120};persist('settings')}
   persist(cur);render();
@@ -1192,6 +1240,9 @@ document.addEventListener('click',e=>{
   else if(a==='newcat')openCat(null,b.dataset.k||($('#txd').open?$('#txf').elements.k.value:'e'),b.dataset.p);
   else if(a==='cat')openCat(b.dataset.c);
   else if(a==='grp'){const g=b.dataset.g;openG.has(g)?openG.delete(g):openG.add(g);render()}
+  else if(a==='who')openWho();
+  else if(a==='whopick')$('#w-n').value=b.dataset.p;
+  else if(a==='only'){only=b.dataset.p;chartDay=null;render()}
   else if(a==='theme'){theme=b.dataset.t;try{localStorage.setItem(TK,theme)}catch(e){}applyTheme();render()}
 });
 // digits and one decimal point, at most 2 decimals; a comma is a decimal point only in "12,5"-shaped input, else a thousands separator
@@ -1417,6 +1468,7 @@ async function syJoin(how){
   syApply(r.items);sy.since=r.seq;
   syDiff();                                                      // whatever only this phone has goes up
   syStore();sySave();syFound=null;status='sync';render();syDialog();syKick();
+  if(!who)openWho();                                             // a shared ledger needs to know whose entries these are
 }
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-act=share]')){if(readOnly)return;syFound=null;syDialog();$('#sd').showModal();return}
@@ -1432,6 +1484,8 @@ setInterval(()=>{if(sy&&document.visibilityState==='visible')syTick()},2000);
 document.addEventListener('visibilitychange',()=>{if(sy&&document.visibilityState==='visible')syTick()});
 addEventListener('online',()=>{if(sy)syTick()});
 if(sy){status='sync';render();syDiff();syTick()}
+// a phone that shares its ledger but has no name yet is asked for one when the app opens
+if(sy&&!who)openWho();
 }
 </script>
 

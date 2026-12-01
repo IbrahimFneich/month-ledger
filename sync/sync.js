@@ -132,6 +132,7 @@ async function syJoin(how){
   syApply(r.items);sy.since=r.seq;
   syDiff();                                                      // whatever only this phone has goes up
   syStore();sySave();syFound=null;status='sync';render();syDialog();syKick();
+  if(!who)openWho();                                             // a shared ledger needs to know whose entries these are
 }
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-act=share]')){if(readOnly)return;syFound=null;syDialog();$('#sd').showModal();return}
@@ -147,3 +148,5 @@ setInterval(()=>{if(sy&&document.visibilityState==='visible')syTick()},2000);
 document.addEventListener('visibilitychange',()=>{if(sy&&document.visibilityState==='visible')syTick()});
 addEventListener('online',()=>{if(sy)syTick()});
 if(sy){status='sync';render();syDiff();syTick()}
+// a phone that shares its ledger but has no name yet is asked for one when the app opens
+if(sy&&!who)openWho();

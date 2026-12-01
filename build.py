@@ -27,7 +27,7 @@ if os.path.exists(SYNC_CONFIG):
     # every page name the sync layer leans on must still exist; fail the build loudly if the page moved on
     for need in ('function saveLocal(', 'function vSettings(', 'const loadSettings=', 'function clean(', 'const STATUS=',
                  'const allTx=', 'const ymOf=', 'const sic=', '<div class="setw">', 'Budgets, categories and currency stay.',
-                 "people:'", 'function rebuild(', 'const setFmt=', 'function render('):
+                 "people:'", 'function rebuild(', 'const setFmt=', 'function render(', 'function openWho(', "let who=''"):
         assert need in page, 'page no longer has: ' + need
     start = 'applyTheme();rebuild();setFmt();route();connect();\n}\n</script>'
     assert page.count(start) == 1, 'page start-up line not found'
