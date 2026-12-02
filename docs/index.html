@@ -525,6 +525,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const fmt=(k,o)=>new Intl.DateTimeFormat(undefined,o).format(parseD(k));
 const monthName=m=>fmt(m,{month:'long',year:'numeric'});
 const VIEWS=['calendar','transactions','charts','budgets','settings'];
+// the version of this page, shown in Settings; the app's build script raises the last number with every update that ships
+const VER='1.0.8';
 
 const CATS=[
 {id:'online',name:'Online',k:'e',ic:'globe',col:'#5f3dc4'},
@@ -967,6 +969,7 @@ function vSettings(){
     <div class="srow">${sic('coins','#0b9b70')}<label for="cur">Currency</label><select id="cur" ${readOnly?'disabled':''}>${opts}</select></div>
     <div class="srow">${sic('sparkle','#5f3dc4')}<span>Appearance</span><div class="segc">${[['system','Auto'],['light','Light'],['dark','Dark']].map(([t,l])=>`<button type="button" data-act="theme" data-t="${t}" aria-pressed="${theme===t}">${l}</button>`).join('')}</div></div>
     <div class="srow">${sic('folder','#1098ad')}<span>Storage</span><span class="mute">${esc(STATUS[status])}</span></div>
+    <div class="srow">${sic('tag','#8e8e93')}<span>Version</span><span class="mute" id="ver">${VER}</span></div>
    </div>
    <div class="gl">
     <div class="srow">${sic('brief','#0a84ff')}<span>Export<span class="mute small" style="display:block">Copy your entries, budgets and categories as text.</span></span><button class="btn" type="button" data-act="export">Copy</button></div>
