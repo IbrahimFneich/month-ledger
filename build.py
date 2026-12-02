@@ -107,6 +107,9 @@ if html != shipped and (not os.environ.get('OUT_DIR') or os.environ.get('STAMP')
     count = subprocess.run(['git', '-C', HERE, 'rev-list', '--count', 'origin/main'], capture_output=True, text=True).stdout.strip()
     assert count.isdigit(), 'could not count the updates on origin/main'
     want = '1.0.' + count
+    # every version ships with its release note: the first entry of NOTES in the page must be for this version
+    noted = re.search(r"const NOTES=\[\n\['(\d+\.\d+\.\d+)'", html)
+    assert noted and noted.group(1) == want, 'write the release note for %s at the top of NOTES in the page (it starts with %s)' % (want, noted.group(1) if noted else 'nothing')
     if want != app_version:
         old_line, new_line = "const VER='%s';" % app_version, "const VER='%s';" % want
         html = html.replace(old_line, new_line)
