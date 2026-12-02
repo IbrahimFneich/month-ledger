@@ -24,6 +24,12 @@ if os.path.exists(SYNC_CONFIG):
     assert not cfg['key'].startswith('sb_secret') and not cfg['key'].startswith('eyJ'), 'use the publishable key, never a secret or legacy key'
     js = open(os.path.join(HERE, 'sync', 'sync.js'), encoding='utf-8').read()
     js = js.replace('__SY_URL__', cfg['url'].rstrip('/')).replace('__SY_KEY__', cfg['key'])
+    # Receipt reader: the scan button of the Items sheet. It is left out until "scan": true is set in the config, which is
+    # done once the project's read-receipt function has its key and has read a real receipt.
+    if cfg.get('scan'):
+        js += '\n' + open(os.path.join(HERE, 'sync', 'scan.js'), encoding='utf-8').read()
+        for need in ("let fItems=[],fIcur='',itWork=[],itCur='';", 'function drawItems(', 'const cleanItems=', 'id="it-x"', 'function openItems(', 'const itemCount='):
+            assert need in page, 'page no longer has: ' + need
     # every page name the sync layer leans on must still exist; fail the build loudly if the page moved on
     for need in ('function saveLocal(', 'function vSettings(', 'const loadSettings=', 'function clean(', 'const STATUS=',
                  'const allTx=', 'const ymOf=', 'const sic=', '<div class="setw">', 'Budgets, categories and currency stay.',
