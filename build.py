@@ -4,10 +4,10 @@ The artifact page (~/.claude/scratch/month-ledger/month-ledger.html) stays the s
 This script wraps it in a full document with iPhone app tags, a manifest and an offline
 service worker, and writes everything to docs/, the folder GitHub Pages serves. Run it again after every page change.
 """
-import hashlib, json, os, re, shutil
+import hashlib, json, os, re, shutil, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.expanduser('~/.claude/scratch/month-ledger/month-ledger.html')
+SRC = os.environ.get('SRC_PAGE') or os.path.expanduser('~/.claude/scratch/month-ledger/month-ledger.html')
 # OUT_DIR and SYNC_CONFIG let a test build point somewhere else (for example at a local stand-in server)
 OUT = os.environ.get('OUT_DIR') or os.path.join(HERE, 'docs')  # GitHub Pages serves docs/
 SYNC_CONFIG = os.environ.get('SYNC_CONFIG') or os.path.join(HERE, 'sync', 'config.json')
@@ -82,6 +82,33 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 """
 html = HEAD + head_part + '\n</head>\n<body>' + body_part + TAIL
 
+# Version, shown in Settings: 1.0.N, where N goes up by one with every update that ships. The first commit was 1.0.0 and
+# every update lands on main as one commit, so the next N is the number of commits on origin/main today.
+# The number is raised only when the built app differs from the one already in the output folder, so building twice,
+# or building again after a merge, never skips a number. It is written into the page file itself, because the Claude
+# copies are published from that same file and must show the same version.
+# A test build (OUT_DIR set) leaves the page file alone unless STAMP=1.
+VER_RE = re.compile(r"const VER='(\d+\.\d+\.\d+)';")
+assert len(VER_RE.findall(html)) == 1, 'the page needs exactly one const VER line'
+app_version = VER_RE.search(html).group(1)
+index_path = os.path.join(OUT, 'index.html')
+shipped = open(index_path, encoding='utf-8').read() if os.path.exists(index_path) else None
+if html != shipped and (not os.environ.get('OUT_DIR') or os.environ.get('STAMP') == '1'):
+    try:
+        subprocess.run(['git', '-C', HERE, 'fetch', '-q', 'origin', 'main'], timeout=20, capture_output=True)
+    except Exception:
+        pass                                      # offline: the last known origin/main is used
+    count = subprocess.run(['git', '-C', HERE, 'rev-list', '--count', 'origin/main'], capture_output=True, text=True).stdout.strip()
+    assert count.isdigit(), 'could not count the updates on origin/main'
+    want = '1.0.' + count
+    if want != app_version:
+        old_line, new_line = "const VER='%s';" % app_version, "const VER='%s';" % want
+        html = html.replace(old_line, new_line)
+        source = open(SRC, encoding='utf-8').read()
+        assert source.count(old_line) == 1, 'version line not found once in the page file'
+        open(SRC, 'w', encoding='utf-8').write(source.replace(old_line, new_line))
+        app_version = want
+
 os.makedirs(OUT, exist_ok=True)
 open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(html)
 for name in ICONS:
@@ -110,4 +137,4 @@ self.addEventListener('fetch',e=>{
 });
 """ % (version, json.dumps(files))
 open(os.path.join(OUT, 'sw.js'), 'w').write(SW)
-print('built', OUT, 'version', version, 'index', len(html), 'bytes')
+print('built', OUT, 'app version', app_version, 'cache', version, 'index', len(html), 'bytes')
