@@ -15,6 +15,11 @@ if(sy&&!(typeof sy.key==='string'&&sy.shadow&&sy.pending))sy=null;
 Object.assign(STATUS,{sync:'Shared ledger, up to date',syncoff:'Shared ledger: offline, changes will sync',syncerr:'Shared ledger can\'t be reached'});
 const SY_SHORT={sync:'Up to date',syncoff:'Offline. Changes will sync.',syncerr:'Can\'t be reached'};
 const sySave=()=>{try{if(sy)localStorage.setItem(SK,JSON.stringify(sy));else localStorage.removeItem(SK)}catch(e){}};
+// An older version of the app keeps only the entry fields it knows, so it drops newer ones (who added an entry, the person on a
+// debt) from what it receives. After an update the phone asks for the whole ledger once, and anything dropped comes back from
+// the server. Raise SY_V whenever an entry gains a field.
+const SY_V=2;
+if(sy&&sy.v!==SY_V){sy.since=0;sy.v=SY_V;sySave()}
 const canon=v=>JSON.stringify(v==null?null:v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(q=>[q,x[q]])):x);
 const syFlat=()=>{const o={};for(const m in S.months)for(const id in S.months[m])o['tx|'+id]=S.months[m][id];for(const id in S.budgets)o['budget|'+id]=S.budgets[id];for(const id in S.cats)o['cat|'+id]=S.cats[id];o['meta|currency']=S.currency;return o};
 // a code is ML- plus 20 letters and digits; O, I and L are read as 0 and 1, so a mistyped code still works
@@ -127,7 +132,7 @@ async function syJoin(how){
     // both sides hold entries: the person decides, nothing is replaced silently
     if(remote&&local){syFound={key,r,remote,local};syDialog('choose');return}
   }
-  sy={key,since:0,shadow:{},pending:{}};
+  sy={key,since:0,shadow:{},pending:{},v:SY_V};
   if(how==='replace'){S.months={};S.budgets={};S.cats={};rebuild()}
   syApply(r.items);sy.since=r.seq;
   syDiff();                                                      // whatever only this phone has goes up
