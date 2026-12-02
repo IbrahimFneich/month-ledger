@@ -394,6 +394,34 @@ dialog form::before{content:"";justify-self:center;width:36px;height:5px;border-
 .byseg span{display:block;line-height:34px;text-align:center;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wpick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 4px}
 .tor{display:grid;gap:10px}
+/* the entry form, one step at a time: the sheet keeps one height, and Next sits at its foot */
+#txf{display:flex;flex-direction:column;min-height:min(640px,calc(100svh - 60px - var(--kb,0px)))}
+#txf>*{flex:none}
+#txf::before{align-self:center}
+.dh h2 small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.wstep{display:grid;gap:18px}
+.wq{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:0 4px}
+.wprog{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;padding:0 4px;margin-top:-6px}
+.wprog i{height:4px;border-radius:2px;background:var(--panel)}
+.wprog i.on{background:var(--green)}
+.wsum{display:flex;align-items:center;gap:6px;background:var(--grp);border-radius:18px;padding:5px 6px}
+.wsum button{display:flex;align-items:center;gap:10px;min-height:40px;border:0;border-radius:13px;background:none;padding:2px 8px;font-size:17px;color:var(--ink)}
+.wsum button:first-child{flex:1;text-align:left}
+.wsum button:first-child span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsum button:last-child{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;font-weight:700;font-size:19px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wsum button.pos{color:var(--green)}
+.wsum button.neg{color:var(--red)}
+.wsum button:active{background:var(--sel)}
+.wsum .ic{width:34px;height:34px;flex:none}
+.wsum .ic .i{width:19px;height:19px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kp button{height:52px;border:0;border-radius:16px;background:var(--grp);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;font-size:23px;font-weight:600;touch-action:manipulation}
+.kp button:active{background:var(--sel)}
+.wgo{margin-top:auto;height:50px;border:0;border-radius:999px;background:var(--green);color:var(--on);font-weight:600;font-size:17px;width:100%}
+.wgo:disabled{opacity:.4;cursor:not-allowed}
+.cjust{display:inline-flex;align-items:center;height:36px;padding:0 13px;border:0;border-radius:999px;background:var(--panel);color:var(--ink);font-size:15px}
+.cjust.on{background:color-mix(in srgb,var(--c) 18%,transparent);box-shadow:inset 0 0 0 1.5px var(--c);font-weight:600}
+@media(max-width:600px){.cjust{height:40px}}
 .tg{display:inline-block;vertical-align:top;margin-top:1.5px;max-width:12em}
 .pill.tc{background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 55%,var(--ink))}
 img{max-width:100%}
@@ -430,24 +458,35 @@ main{padding-top:calc(24px + env(safe-area-inset-top,0px))}
 
 <dialog id="txd" aria-labelledby="txh">
   <form id="txf" novalidate>
-    <div class="dh"><button type="button" class="cb" data-act="close" aria-label="Cancel"><span data-ic="x"></span></button><h2 id="txh" tabindex="-1" autofocus>New transaction</h2><button class="cb primary" aria-label="Save"><span data-ic="check"></span></button></div>
-    <div class="seg2" role="radiogroup" aria-label="Type">
-      <label><input type="radio" name="k" value="e" checked><span>Expense</span></label>
-      <label><input type="radio" name="k" value="i"><span>Income</span></label>
+    <div class="dh"><button type="button" class="cb" data-act="txback" aria-label="Back"><span id="f-ix"><span data-ic="x"></span></span><span id="f-ib" hidden><span data-ic="chevL"></span></span></button><h2 id="txh" tabindex="-1" autofocus><span id="f-ttl">New transaction</span><small id="f-stp"></small></h2><button class="cb primary" id="f-ok" aria-label="Save" hidden><span data-ic="check"></span></button></div>
+    <div class="wprog" id="f-prog" aria-hidden="true"></div>
+    <div class="wsum" id="f-sum" hidden></div>
+    <div class="wstep" data-s="amount">
+      <div class="seg2" role="radiogroup" aria-label="Type">
+        <label><input type="radio" name="k" value="e" checked><span>Expense</span></label>
+        <label><input type="radio" name="k" value="i"><span>Income</span></label>
+      </div>
+      <label class="amtf"><span class="sr">Amount</span><input id="f-a" class="amt" inputmode="none" maxlength="13" autocomplete="off" placeholder="0.00"><span class="cur" id="f-cur"></span></label>
+      <div class="kp" id="f-kp"></div>
     </div>
-    <label class="amtf"><span class="sr">Amount</span><input id="f-a" class="amt" inputmode="decimal" maxlength="13" autocomplete="off" placeholder="0.00"><span class="cur" id="f-cur"></span></label>
-    <fieldset class="fld"><legend>Category</legend><div id="f-c" class="gl pad"></div></fieldset>
-    <div id="f-tor" class="tor" hidden>
-      <div class="gl"><label class="fr"><span id="f-tol">To</span><input id="f-to" maxlength="30" autocomplete="off" autocapitalize="words" placeholder="Name"></label></div>
-      <div id="f-tos" class="wpick" hidden></div>
+    <div class="wstep" data-s="cat" hidden><p class="wq" id="f-qc"></p><div id="f-c" class="gl pad"></div></div>
+    <div class="wstep" data-s="sub" hidden><p class="wq" id="f-qs"></p><div id="f-s" class="gl pad"></div></div>
+    <div class="wstep" data-s="who" hidden><p class="wq" id="f-qw"></p>
+      <div id="f-tor" class="tor" hidden>
+        <div class="gl"><label class="fr"><span id="f-tol">To</span><input id="f-to" maxlength="30" autocomplete="off" autocapitalize="words" placeholder="Name"></label></div>
+        <div id="f-tos" class="wpick" hidden></div>
+      </div>
     </div>
-    <div class="gl">
-      <label class="fr"><span>Date</span><input id="f-d" type="date"></label>
-      <label class="fr"><span>Note</span><input id="f-n" maxlength="120" autocomplete="off" placeholder="Optional"></label>
-      <div class="fr" id="f-byr" hidden><span>By</span><div id="f-by" class="seg2 byseg" role="radiogroup" aria-label="Whose entry"></div></div>
+    <div class="wstep" data-s="more" hidden><p class="wq">Anything else?</p>
+      <div class="gl">
+        <label class="fr"><span>Date</span><input id="f-d" type="date"></label>
+        <label class="fr"><span>Note</span><input id="f-n" maxlength="120" autocomplete="off" placeholder="Optional"></label>
+        <div class="fr" id="f-byr" hidden><span>By</span><div id="f-by" class="seg2 byseg" role="radiogroup" aria-label="Whose entry"></div></div>
+      </div>
+      <button type="button" id="f-del" class="drow" hidden>Delete</button>
     </div>
     <p id="f-err" class="err" hidden></p>
-    <button type="button" id="f-del" class="drow" hidden>Delete</button>
+    <button type="button" id="f-next" class="wgo" data-act="txnext">Next</button>
   </form>
 </dialog>
 
@@ -526,7 +565,7 @@ const fmt=(k,o)=>new Intl.DateTimeFormat(undefined,o).format(parseD(k));
 const monthName=m=>fmt(m,{month:'long',year:'numeric'});
 const VIEWS=['calendar','transactions','charts','budgets','settings'];
 // the version of this page, shown in Settings; the app's build script raises the last number with every update that ships
-const VER='1.0.8';
+const VER='1.0.9';
 
 const CATS=[
 {id:'online',name:'Online',k:'e',ic:'globe',col:'#5f3dc4'},
@@ -1015,14 +1054,42 @@ function render(){
 }
 function route(){const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!=='settings')view=h;render()}
 
-// entry form: main categories first; the chosen one opens a row with its sub-categories
+// entry form: the main categories are one step; a main category that has sub-categories gets a second step for them.
+// Nothing is chosen until the person taps: a new entry no longer starts on the first category.
 function chips(k,selId){
-  const pick=kinds(k).some(c=>c.id===selId)?selId:tops(k)[0].id,main=top(cat(pick)),subs=subsOf(main.id);
+  const pick=kinds(k).some(c=>c.id===selId)?selId:null,main=pick?top(cat(pick)):null,subs=main?subsOf(main.id):[];
   const lab=(c,cls)=>{const n=!c.p&&subsOf(c.id).length;return `<label style="--c:${c.col}"${cls?` class="${cls}"`:''}><input type="radio" name="c" value="${c.id}"${c.id===pick?' checked':''}><span>${icon(c.ic)}${esc(c.name)}${n?`<small class="cnt">${n}</small>`:''}</span></label>`};
-  $('#f-c').innerHTML=`<div class="chips">${tops(k).map(c=>lab(c,c.id===main.id&&c.id!==pick?'path':'')).join('')}<button type="button" class="chipnew" data-act="newcat">${icon('plus')}New</button></div>`
-    +`<div class="subrow" style="--c:${main.col}"><p class="subhead">${icon(main.ic)}Inside ${esc(main.name)}${subs.length?'':': nothing yet'}</p><div class="chips">${subs.map(c=>lab(c)).join('')}<button type="button" class="chipnew" data-act="newcat" data-p="${main.id}">${icon('plus')}Add to ${esc(main.name)}</button></div></div>`;
+  $('#f-c').innerHTML=`<div class="chips">${tops(k).map(c=>lab(c,main&&c.id===main.id&&c.id!==pick?'path':'')).join('')}<button type="button" class="chipnew" data-act="newcat">${icon('plus')}New</button></div>`;
+  $('#f-s').innerHTML=main?`<div class="chips" style="--c:${main.col}">${subs.map(c=>lab(c)).join('')}<button type="button" class="cjust${pick===main.id?' on':''}" data-act="justmain">Just ${esc(main.name)}</button><button type="button" class="chipnew" data-act="newcat" data-p="${main.id}">${icon('plus')}Add to ${esc(main.name)}</button></div>`:'';
   debtRow();
 }
+// the steps of the form: amount, category, then the sub-category and the debt person only where they apply, then the rest
+let fStep='amount';
+const fPick=()=>$('#txf input[name=c]:checked');
+const fSteps=()=>{const p=fPick(),m=p?top(cat(p.value)):null;return ['amount','cat',...(m&&subsOf(m.id).length?['sub']:[]),...(m&&isDebt(m.id)?['who']:[]),'more']};
+function goStep(want){
+  const f=$('#txf'),st=fSteps(),i=Math.max(0,st.indexOf(want)),p=fPick(),c=p?cat(p.value):null,m=c?top(c):null,k=f.elements.k.value,a=parseAmt($('#f-a').value);
+  fStep=st[i];
+  f.querySelectorAll('.wstep').forEach(e=>{e.hidden=e.dataset.s!==fStep});
+  $('#f-ix').hidden=i>0;$('#f-ib').hidden=i===0;
+  $('#f-stp').textContent=`Step ${i+1} of ${st.length}`;
+  $('#f-prog').innerHTML=st.map((_,x)=>`<i${x<=i?' class="on"':''}></i>`).join('');
+  // from the second step on, one line recalls what is already chosen; each half of it goes back to its step
+  $('#f-sum').hidden=i===0;
+  $('#f-sum').innerHTML=`<button type="button" data-act="step" data-s="cat">${c?chip(c):''}<span>${c?esc(c.name):k==='i'?'Income':'Expense'}${m&&isDebt(m.id)&&$('#f-to').value.trim()?` <i class="tg" style="--c:${tcol($('#f-to').value.trim())}">${k==='i'?'From ':'To '}${esc($('#f-to').value.trim())}</i>`:''}</span></button><button type="button" data-act="step" data-s="amount" class="${k==='i'?'pos':'neg'}">${a>0?esc(k==='i'?'+'+money(a):money(-a)):''}</button>`;
+  $('#f-qc').textContent=k==='i'?'Where did it come from?':'What was it for?';
+  $('#f-qs').textContent=m?'Which one inside '+m.name+'?':'';
+  $('#f-qw').textContent=k==='i'?'Who is it from?':'Who is it to?';
+  const nx=$('#f-next');
+  nx.textContent=fStep==='more'?'Save':fStep==='who'&&!$('#f-to').value.trim()?'Skip':'Next';
+  nx.hidden=(fStep==='cat'||fStep==='sub')&&!p;      // nothing chosen yet: tapping a category is the way on
+  nx.disabled=fStep==='amount'&&!(a>0);
+  $('#f-ok').hidden=!editing;$('#f-err').hidden=true;
+  if(fStep==='amount')try{$('#f-a').focus({preventScroll:true})}catch(e){}
+}
+const stepBy=d=>{const st=fSteps();goStep(st[Math.min(st.length-1,Math.max(0,st.indexOf(fStep)+d))])};
+// after a category is chosen in step `from`, go to whatever comes next for that choice
+const afterPick=from=>{const st=fSteps();goStep(st[st.indexOf(from)+1])};
 // the name row follows the chosen category; earlier names are one tap away, newest first
 function debtRow(){
   const f=$('#txf'),p=f.querySelector('input[name=c]:checked'),on=!!p&&isDebt(p.value),names=on?debtNames().slice(0,8):[];
@@ -1062,7 +1129,7 @@ function openCat(id,k,p){
 }
 function catSaved(id){
   rebuild();persist('settings');$('#cd').close();
-  if($('#txd').open){const k=cat(id).k,f=$('#txf');if(id!=='?'){f.elements.k.value=k;chips(k,id)}else chips(f.elements.k.value,f.querySelector('input[name=c]:checked')?.value)}
+  if($('#txd').open){const k=cat(id).k,f=$('#txf');if(id!=='?'){f.elements.k.value=k;chips(k,id);afterPick(cat(id).p?'sub':'cat')}else{chips(f.elements.k.value,f.querySelector('input[name=c]:checked')?.value);goStep(fStep)}}
   render();
 }
 $('#cf').addEventListener('submit',e=>{
@@ -1097,7 +1164,8 @@ function openTx(id){
   if(readOnly)return;
   const t=id?findTx(id):null;editing=t;delArmed=false;
   const f=$('#txf');f.reset();
-  $('#txh').textContent=t?'Edit transaction':'New transaction';
+  $('#f-ttl').textContent=t?'Edit transaction':'New transaction';
+  if(!$('#f-kp').children.length)$('#f-kp').innerHTML=['1','2','3','4','5','6','7','8','9','.','0','\u232b'].map(x=>`<button type="button" data-act="key" data-k="${x}" aria-label="${x==='\u232b'?'Delete':x}">${x}</button>`).join('');
   f.elements.k.value=t?t.k:'e';
   $('#f-a').value=t?String(t.a):'';
   $('#f-d').value=t?t.d:sel;
@@ -1109,7 +1177,7 @@ function openTx(id){
   $('#f-del').hidden=!t;$('#f-del').textContent='Delete';$('#f-cur').textContent=S.currency;
   $('#f-err').hidden=true;
   $('#txd').showModal();
-  if(!t)$('#f-a').focus();
+  goStep(t?'more':'amount');                       // an existing entry opens on its details; the line on top leads back to the rest
 }
 function parseAmt(v){v=String(v).replace(/[\s ]/g,'');v=/^\d+,\d{1,2}$/.test(v)?v.replace(',','.'):v.replace(/,/g,'');const n=parseFloat(v.replace(/[^\d.]/g,''));return isFinite(n)&&n<=1e12?r2(n):NaN}
 function removeTx(t){const m=ymOf(t.d);if(S.months[m]){delete S.months[m][t.id];if(!Object.keys(S.months[m]).length)delete S.months[m]}}
@@ -1117,10 +1185,13 @@ const fail=(el,msg)=>{el.textContent=msg;el.hidden=false};
 
 $('#txf').addEventListener('submit',e=>{
   e.preventDefault();
+  // Enter on an early step of a new entry means Next, not Save
+  if(!editing&&fStep!=='more'){const nx=$('#f-next');if(!nx.hidden&&!nx.disabled)stepBy(1);return}
   const f=e.target,k=f.elements.k.value,a=parseAmt($('#f-a').value),d=$('#f-d').value,picked=f.querySelector('input[name=c]:checked');
-  if(!(a>0))return fail($('#f-err'),'Enter an amount above zero.');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return fail($('#f-err'),'Pick a date.');
-  const t={id:editing?editing.id:newId(),k,a,c:picked?picked.value:kinds(k)[0].id,d,n:$('#f-n').value.trim().slice(0,120)};
+  if(!(a>0)){goStep('amount');return fail($('#f-err'),'Enter an amount above zero.')}
+  if(!picked){goStep('cat');return fail($('#f-err'),'Pick a category.')}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){goStep('more');return fail($('#f-err'),'Pick a date.')}
+  const t={id:editing?editing.id:newId(),k,a,c:picked.value,d,n:$('#f-n').value.trim().slice(0,120)};
   const br=f.querySelector('input[name=by]:checked'),by=br?br.value:f.querySelector('input[name=by]')?'':(editing?editing.by:who)||'';
   if(by)t.by=by;
   // the name is kept only while the entry is in a Debts category; a spelling already used wins, so one person stays one name
@@ -1271,7 +1342,12 @@ document.addEventListener('click',e=>{
   else if(a==='grp'){const g=b.dataset.g;openG.has(g)?openG.delete(g):openG.add(g);render()}
   else if(a==='who')openWho();
   else if(a==='whopick')$('#w-n').value=b.dataset.p;
-  else if(a==='topick')$('#f-to').value=b.dataset.p;
+  else if(a==='topick'){$('#f-to').value=b.dataset.p;stepBy(1)}
+  else if(a==='txback'){const st=fSteps(),i=st.indexOf(fStep);if(i>0)goStep(st[i-1]);else b.closest('dialog').close()}
+  else if(a==='txnext'){if(fStep==='more'){const f=$('#txf');f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}else stepBy(1)}
+  else if(a==='step')goStep(b.dataset.s);
+  else if(a==='justmain'){const p=fPick();if(p){chips($('#txf').elements.k.value,top(cat(p.value)).id);afterPick('sub')}}
+  else if(a==='key'){const el=$('#f-a'),x=b.dataset.k;let v=el.value;if(x==='\u232b')v=v.slice(0,-1);else if(x==='.'){if(!v.includes('.'))v=(v||'0')+'.'}else v=(v==='0'?'':v)+x;el.value=numOnly(v).slice(0,13);goStep('amount')}
   else if(a==='only'){only=b.dataset.p;chartDay=null;render()}
   else if(a==='theme'){theme=b.dataset.t;try{localStorage.setItem(TK,theme)}catch(e){}applyTheme();render()}
 });
@@ -1285,14 +1361,15 @@ function numOnly(v){
 document.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='q'){q=el.value;$('#txbody').innerHTML=txBody()}
-  else if(el.classList.contains('amt')){const v=numOnly(el.value);if(v!==el.value)el.value=v;if(el.id==='b-a')sliderFromInput()}
+  else if(el.classList.contains('amt')){const v=numOnly(el.value);if(v!==el.value)el.value=v;if(el.id==='b-a')sliderFromInput();else if(el.id==='f-a')$('#f-next').disabled=fStep==='amount'&&!(parseAmt(v)>0)}
+  else if(el.id==='f-to'){if(fStep==='who')$('#f-next').textContent=el.value.trim()?'Next':'Skip'}
   else if(el.id==='c-col'){$('#c-ic').style.setProperty('--c',el.value);document.querySelectorAll('#c-cols input[name=cc]').forEach(r=>r.checked=false)}
   else if(el.id==='c-em'){if(el.value.trim())document.querySelectorAll('#c-ic input[name=ci]').forEach(r=>r.checked=false);logoMode()}
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='cur'){S.currency=e.target.value;setFmt();persist('settings');render()}
-  else if(e.target.name==='k'&&e.target.closest('#txf'))chips(e.target.value,null);
-  else if(e.target.name==='c'&&e.target.closest('#txf')){chips($('#txf').elements.k.value,e.target.value);const r=$('#f-c input[name=c]:checked');if(r)r.focus({preventScroll:true})}
+  else if(e.target.name==='k'&&e.target.closest('#txf')){chips(e.target.value,null);goStep('amount')}
+  else if(e.target.name==='c'&&e.target.closest('#txf')){const from=e.target.closest('#f-s')?'sub':'cat';chips($('#txf').elements.k.value,e.target.value);afterPick(from)}
   else if(e.target.name==='ck')parentOpts(e.target.value,'');
   else if(e.target.name==='ci'){$('#c-em').value='';logoMode()}
   else if(e.target.name==='cc')$('#c-ic').style.setProperty('--c',e.target.value);
