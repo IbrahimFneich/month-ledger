@@ -387,13 +387,15 @@ dialog form::before{content:"";justify-self:center;width:36px;height:5px;border-
 }
 /* who added an entry: a small name tag under the amount; the switch above a list narrows it to one person */
 .rr{display:grid;justify-items:end;gap:1px}
-.by{font-style:normal;font-size:12px;font-weight:600;line-height:18px;padding:0 8px;border-radius:999px;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 55%,var(--ink))}
+.by,.tg{font-style:normal;font-size:12px;font-weight:600;line-height:18px;padding:0 8px;border-radius:999px;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 55%,var(--ink))}
 .pf{display:flex;max-width:440px;margin:0 0 14px}
 .pf button{flex:1;height:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .byseg{flex:1;max-width:260px;margin-left:auto;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .byseg span{display:block;line-height:34px;text-align:center;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wpick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 4px}
 .tor{display:grid;gap:10px}
+.tg{display:inline-block;vertical-align:top;margin-top:1.5px;max-width:12em}
+.pill.tc{background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 55%,var(--ink))}
 img{max-width:100%}
 button,a,label,input,select,summary{touch-action:manipulation}
 main{padding-top:calc(24px + env(safe-area-inset-top,0px))}
@@ -718,6 +720,8 @@ const badge=n=>n?`<i class="by" style="--c:${PCOL[Math.max(0,P.indexOf(n))%PCOL.
 // Debts, either way: the expense one is paid to a person, the income one comes from a person. Sub-categories count too.
 const DEBT=['debt','debtin'];
 const isDebt=id=>DEBT.includes(top(cat(id)).id);
+const TCOL=['#7048e8','#0ca678','#f08c00','#e03131','#1098ad','#5c940d','#ae3ec9','#c2255c'];
+const tcol=v=>TCOL[[...String(v).toLowerCase()].reduce((h,ch)=>(h*31+ch.codePointAt(0))>>>0,7)%TCOL.length];
 const debtNames=()=>[...new Set(allTx().filter(t=>t.to).sort((a,b)=>b.d.localeCompare(a.d)).map(t=>t.to))];
 const total=(a,k)=>r2(a.filter(t=>t.k===k).reduce((s,t)=>s+t.a,0));
 const findTx=id=>{for(const m in S.months)if(S.months[m][id])return S.months[m][id];return null};
@@ -823,7 +827,7 @@ const fig=(l,t,cls,n)=>`<div class="fig3"><span>${l}</span><b class="${cls}" sty
 const sum3=tx=>{const i=total(tx,'i'),e=total(tx,'e'),b=r2(i-e),t=[i,e?-e:0,b].map(money),n=Math.max(...t.map(wid));return `<div class="sum3${n>11?' rows':''}">${fig('Income',t[0],'pos',n)}${fig('Expenses',t[1],e?'neg':'',n)}${fig('Balance',t[2],b<0?'neg':'pos',n)}</div>`};
 const monthBar=()=>`<div class="mbar"><button class="ib" type="button" data-act="prev" aria-label="Previous month">${icon('chevL')}</button><span class="mt">${esc(monthName(cur))}</span><button class="ib" type="button" data-act="next" aria-label="Next month">${icon('chevR')}</button></div>`;
 const addBtn=()=>`<button class="btn primary" type="button" data-act="add" ${readOnly?'disabled':''}>${icon('plus')}<span>Add</span></button>`;
-const row=t=>{const c=cat(t.c);return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}">${chip(c)}<span><span class="rn">${esc(c.name)}</span><span class="rs">${c.p?esc(cat(c.p).name)+' · ':''}${t.to?(t.k==='i'?'From ':'To ')+esc(t.to)+' · ':''}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra ${t.k==='i'?'pos':'neg'}">${esc(t.k==='i'?'+'+money(t.a):money(-t.a))}</span>${badge(t.by)}</span></button>`};
+const row=t=>{const c=cat(t.c);return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}">${chip(c)}<span><span class="rn">${esc(c.name)}</span><span class="rs">${c.p?esc(cat(c.p).name)+' · ':''}${t.to?`<i class="tg" style="--c:${tcol(t.to)}">${t.k==='i'?'From ':'To '}${esc(t.to)}</i> `:''}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra ${t.k==='i'?'pos':'neg'}">${esc(t.k==='i'?'+'+money(t.a):money(-t.a))}</span>${badge(t.by)}</span></button>`};
 const whoBar=()=>P.length>1?`<div class="segc pf" role="group" aria-label="Whose entries">${[['','Everyone'],...P.map(p=>[p,p])].map(([v,l])=>`<button type="button" data-act="only" data-p="${esc(v)}" aria-pressed="${only===v}">${esc(l)}</button>`).join('')}</div>`:'';
 
 function vCalendar(){
@@ -1020,7 +1024,7 @@ function chips(k,selId){
 function debtRow(){
   const f=$('#txf'),p=f.querySelector('input[name=c]:checked'),on=!!p&&isDebt(p.value),names=on?debtNames().slice(0,8):[];
   $('#f-tor').hidden=!on;$('#f-tol').textContent=f.elements.k.value==='i'?'From':'To';
-  $('#f-tos').hidden=!names.length;$('#f-tos').innerHTML=names.map(v=>`<button type="button" class="pill" data-act="topick" data-p="${esc(v)}">${esc(v)}</button>`).join('');
+  $('#f-tos').hidden=!names.length;$('#f-tos').innerHTML=names.map(v=>`<button type="button" class="pill tc" style="--c:${tcol(v)}" data-act="topick" data-p="${esc(v)}">${esc(v)}</button>`).join('');
 }
 function parentOpts(k,sel){
   const self=cEdit&&cEdit.id,hasSubs=!!(self&&subsOf(self).length);
