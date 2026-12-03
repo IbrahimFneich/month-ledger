@@ -503,6 +503,12 @@ button.srow>.i{width:16px;height:16px;color:var(--mute);flex:none}
 .wlamt input{font-size:clamp(38px,11vw,46px)}
 .wlfx{text-align:center}
 #wlf .kp button{height:46px}
+/* a sheet is modal for movement too: nothing behind it scrolls, and a sheet at the end of its own scroll does not pull the page */
+html{scrollbar-gutter:stable}
+/* the lock sits on the root alone: put on the body as well, the page jumps to its top when a sheet opens */
+html:has(dialog[open]){overflow:hidden}
+dialog,dialog textarea{overscroll-behavior:contain}
+dialog::backdrop{touch-action:none}
 .tg{display:inline-block;vertical-align:top;margin-top:1.5px;max-width:12em}
 .pill.tc{background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 55%,var(--ink))}
 img{max-width:100%}
@@ -675,11 +681,12 @@ const fmt=(k,o)=>new Intl.DateTimeFormat(undefined,o).format(parseD(k));
 const monthName=m=>fmt(m,{month:'long',year:'numeric'});
 const VIEWS=['calendar','transactions','charts','budgets','settings'];
 // the version of this page, shown in Settings; the app's build script raises the last number with every update that ships
-const VER='1.0.14';
+const VER='1.0.15';
 // What changed in each version, newest first: [version, date, [lines]]. The first entry is the version being built; the
 // app's build script refuses to build otherwise, so no version ships without its note. Written for the people using the
 // app: what they can now do, in plain words.
 const NOTES=[
+['1.0.15','2026-12-03',['The page behind an open sheet no longer scrolls. Dragging on a sheet, on the dimmed area around it, or past the end of a long sheet leaves everything behind it still.','A sheet goes back to its top when it moves to its next step.']],
 ['1.0.14','2026-12-03',['Wallets: the app can track what is in cash, in Neo and in Whish. Tap the wallet button on Calendar and type what each one holds, once.','A new entry then asks which wallet paid, or which one the money went into, and shows what the wallet would hold after.','Move money between wallets from the wallets sheet. A move shows in the day list and counts as neither income nor spending.','Entries saved before the wallets count as cash.']],
 ['1.0.13','2026-12-02',['Aussie is a new restaurant inside Food.','Tap the version in Settings to see what changed, in this version and in every earlier one.']],
 ['1.0.12','2026-12-02',['Prices on a scanned receipt printed in L.L go into the list in USD, at 89,500 L.L to the dollar.','A list scanned earlier opens in USD too.']],
@@ -1251,6 +1258,7 @@ const fPick=()=>$('#txf input[name=c]:checked');
 const fSteps=()=>{const p=fPick(),m=p?top(cat(p.value)):null;return ['amount','cat',...(m&&subsOf(m.id).length?['sub']:[]),...(m&&isDebt(m.id)?['who']:[]),...(S.wal?['wal']:[]),'more']};
 function goStep(want){
   const f=$('#txf'),st=fSteps(),i=Math.max(0,st.indexOf(want)),p=fPick(),c=p?cat(p.value):null,m=c?top(c):null,k=f.elements.k.value,a=parseAmt($('#f-a').value);
+  if(fStep!==st[i])$('#txd').scrollTop=0;             // a new step starts at its top
   fStep=st[i];
   f.querySelectorAll('.wstep').forEach(e=>{e.hidden=e.dataset.s!==fStep});
   $('#f-ix').hidden=i>0;$('#f-ib').hidden=i===0;
@@ -1408,6 +1416,7 @@ let wlS='cards',wlOpen='',wlM=null,wlMsg='',wlDel=false,wlRow=false;
 const walKeys=()=>['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(x=>`<button type="button" data-act="wkey" data-k="${x}" aria-label="${x==='⌫'?'Delete':x}">${x}</button>`).join('');
 function drawWal(){
   const b=$('#wl-body'),back=wlS!=='cards'&&!wlRow&&!!S.wal;
+  if(drawWal.at!==wlS){drawWal.at=wlS;$('#wld').scrollTop=0}        // another screen of the sheet starts at its top
   $('#wl-ix').hidden=back;$('#wl-ib').hidden=!back;$('#wl-ok').hidden=wlS!=='set';$('#wl-err').hidden=true;
   $('#wlh').textContent=wlS==='move'?(wlM.id?'Edit the move':'Move money'):wlS==='set'?(S.wal?'Set the amounts':'Your wallets'):'Wallets';
   if(wlS==='set'){
@@ -1748,6 +1757,23 @@ document.querySelectorAll('[data-ic]').forEach(s=>{s.outerHTML=icon(s.dataset.ic
   document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);
 }
 try{const sideRO=new ResizeObserver(()=>{buildMag();moveLens()});sideRO.observe($('.side'))}catch(e){}
+// While a sheet is open, a finger only scrolls what can really scroll inside that sheet. An iPhone otherwise hands the
+// drag to the page behind: from the dimmed area, from a sheet that does not scroll, or from one at the end of its scroll.
+{
+  let lx=0,ly=0;
+  const canScroll=(el,dy)=>el.scrollHeight>el.clientHeight+1&&/auto|scroll/.test(getComputedStyle(el).overflowY)&&(dy<0?el.scrollTop>0:el.scrollTop+el.clientHeight<el.scrollHeight-1);
+  document.addEventListener('touchstart',e=>{lx=e.touches[0].clientX;ly=e.touches[0].clientY},{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(e.touches.length>1||!e.cancelable||!document.querySelector('dialog[open]'))return;
+    const t=e.touches[0],dx=lx-t.clientX,dy=ly-t.clientY,el=e.target.nodeType===1?e.target:e.target.parentElement,d=el&&el.closest('dialog[open]');
+    lx=t.clientX;ly=t.clientY;
+    if(d){
+      if(Math.abs(dx)>Math.abs(dy))return;                       // sideways: a switch being slid, or the caret in a text box
+      for(let n=el;n;n=n===d?null:n.parentElement)if(canScroll(n,dy))return;
+    }
+    e.preventDefault();
+  },{passive:false});
+}
 // keep a sheet above the on-screen keyboard where the browser reports it
 try{const vv=window.visualViewport;if(vv){const kb=()=>{const h=vv.scale>1.01?0:Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop));document.documentElement.style.setProperty('--kb',h+'px')};vv.addEventListener('resize',kb);vv.addEventListener('scroll',kb)}}catch(e){}
 applyTheme();rebuild();setFmt();route();connect();
