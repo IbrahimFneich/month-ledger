@@ -509,6 +509,30 @@ html{scrollbar-gutter:stable}
 html:has(dialog[open]){overflow:hidden}
 dialog,dialog textarea{overscroll-behavior:contain}
 dialog::backdrop{touch-action:none}
+/* motion: the amount that flies to its day, the totals that roll, the island that answers */
+#fxl{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.flyx{position:absolute;left:0;top:0}
+.fly{position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;background:var(--card);border-radius:999px;padding:4px 11px;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.fly.dot{width:11px;height:11px;padding:0;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 25%,transparent)}
+[data-roll]{border-radius:6px}
+.odo{display:inline-flex!important}
+.odo.oblk{display:flex!important;justify-content:var(--oj,flex-start)}
+.odo .ocol{position:relative;display:inline-block;overflow:hidden;height:1lh}
+.odo .ocol>i{visibility:hidden;font-style:normal}
+.odo .ostr{position:absolute;left:0;top:0;display:flex;flex-direction:column}
+.odo .ostr i{font-style:normal;display:block;height:1lh}
+.kp button{position:relative;overflow:hidden}
+.rip{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:var(--green);pointer-events:none}
+.isl{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);margin-inline:auto;width:max-content;max-width:calc(100% - 16px);height:46px;border-radius:23px;background:#000;color:#fff;overflow:hidden;box-shadow:0 8px 22px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:55}
+.isw{display:flex;align-items:center;gap:10px;padding:0 9px;white-space:nowrap;min-width:0}
+.tic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--c) 60%,#3a3a3c);color:#fff}
+.tic .i{width:16px;height:16px}
+.tt{display:grid;min-width:0;line-height:1.22;text-align:left}
+.tt b{font-size:14.5px;font-weight:600}
+.tt span{font-size:13px;color:rgba(255,255,255,.72);overflow:hidden;text-overflow:ellipsis}
+.tun{height:30px;padding:0 13px;border:0;border-radius:15px;background:rgba(255,255,255,.2);color:#fff;font-weight:700;font-size:14px;flex:none}
+@media (prefers-reduced-motion:no-preference){dialog[open]::backdrop{animation:bdin .28s ease-out}}
+@keyframes bdin{from{opacity:0}}
 .tg{display:inline-block;vertical-align:top;margin-top:1.5px;max-width:12em}
 .pill.tc{background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 55%,var(--ink))}
 img{max-width:100%}
@@ -681,11 +705,12 @@ const fmt=(k,o)=>new Intl.DateTimeFormat(undefined,o).format(parseD(k));
 const monthName=m=>fmt(m,{month:'long',year:'numeric'});
 const VIEWS=['calendar','transactions','charts','budgets','settings'];
 // the version of this page, shown in Settings; the app's build script raises the last number with every update that ships
-const VER='1.0.15';
+const VER='1.0.16';
 // What changed in each version, newest first: [version, date, [lines]]. The first entry is the version being built; the
 // app's build script refuses to build otherwise, so no version ships without its note. Written for the people using the
 // app: what they can now do, in plain words.
 const NOTES=[
+['1.0.16','2026-12-03',['The app moves now: sheets slide in and out, steps and tabs glide, and the keys answer your tap.','When you save, the amount flies from the Save button to its day, and the totals roll to their new figure like a counter.','A black island at the top answers what you did: Saved, Updated, Deleted, Moved and more.','A deleted entry or move can be brought back with Undo for four seconds.','With Reduce Motion turned on in the iPhone\'s settings, nothing moves.']],
 ['1.0.15','2026-12-03',['The page behind an open sheet no longer scrolls. Dragging on a sheet, on the dimmed area around it, or past the end of a long sheet leaves everything behind it still.','A sheet goes back to its top when it moves to its next step.']],
 ['1.0.14','2026-12-03',['Wallets: the app can track what is in cash, in Neo and in Whish. Tap the wallet button on Calendar and type what each one holds, once.','A new entry then asks which wallet paid, or which one the money went into, and shows what the wallet would hold after.','Move money between wallets from the wallets sheet. A move shows in the day list and counts as neither income nor spending.','Entries saved before the wallets count as cash.']],
 ['1.0.13','2026-12-02',['Aussie is a new restaurant inside Food.','Tap the version in Settings to see what changed, in this version and in every earlier one.']],
@@ -887,7 +912,11 @@ let NF;
 const setFmt=()=>{const mk=o=>new Intl.NumberFormat(undefined,{style:'currency',...o});try{NF=mk({currency:S.currency,currencyDisplay:'narrowSymbol'})}catch(e){try{NF=mk({currency:S.currency})}catch(_){NF=mk({currency:'USD'})}}};
 // how wide a figure is, in digit widths: it sizes the text so an amount always stays on one line
 const wid=s=>[...String(s)].reduce((a,c)=>a+(/[.,'\s]/.test(c)?.5:1),0);
-const fitS=s=>`<span class="fit" style="--n:${wid(s)}">${esc(s)}</span>`;
+const fitS=(s,r='')=>`<span class="fit" style="--n:${wid(s)}"${r}>${esc(s)}</span>`;
+// A figure that rolls when it changes while it is on screen. The key says which figure it is, in which view, month and
+// filter, so moving to another month never rolls anything; `g` is -1 where going up is bad news (spending).
+const fxKey=n=>[view,cur,only,period,n].join('|');
+const fxAttr=(k,v,g=1)=>` data-roll="${esc(k)}" data-v="${v}" data-g="${g}"`;
 const money=n=>NF.format(n);
 const signed=n=>(n>0?'+':'')+money(n);
 const short=n=>n>=1e6?r1(n/1e6)+'M':n>=1e4?r1(n/1e3)+'k':n.toLocaleString(undefined,{maximumFractionDigits:n<100?2:0});
@@ -1046,9 +1075,9 @@ async function connect(){
   }catch(e){status='local';loadLocal();render()}
 }
 
-const fig=(l,t,cls,n)=>`<div class="fig3"><span>${l}</span><b class="${cls}" style="--n:${n}">${esc(t)}</b></div>`;
+const fig=(l,t,cls,n,r='')=>`<div class="fig3"><span>${l}</span><b class="${cls}" style="--n:${n}"${r}>${esc(t)}</b></div>`;
 // three figures side by side at one shared size; amounts too long for that stack as rows instead
-const sum3=tx=>{const i=total(tx,'i'),e=total(tx,'e'),b=r2(i-e),t=[i,e?-e:0,b].map(money),n=Math.max(...t.map(wid));return `<div class="sum3${n>11?' rows':''}">${fig('Income',t[0],'pos',n)}${fig('Expenses',t[1],e?'neg':'',n)}${fig('Balance',t[2],b<0?'neg':'pos',n)}</div>`};
+const sum3=tx=>{const i=total(tx,'i'),e=total(tx,'e'),b=r2(i-e),t=[i,e?-e:0,b].map(money),n=Math.max(...t.map(wid));return `<div class="sum3${n>11?' rows':''}">${fig('Income',t[0],'pos',n,fxAttr(fxKey('inc'),i))}${fig('Expenses',t[1],e?'neg':'',n,fxAttr(fxKey('exp'),e,-1))}${fig('Balance',t[2],b<0?'neg':'pos',n,fxAttr(fxKey('bal'),b))}</div>`};
 const monthBar=()=>`<div class="mbar"><button class="ib" type="button" data-act="prev" aria-label="Previous month">${icon('chevL')}</button><span class="mt">${esc(monthName(cur))}</span><button class="ib" type="button" data-act="next" aria-label="Next month">${icon('chevR')}</button></div>`;
 const addBtn=()=>`<button class="btn primary" type="button" data-act="add" ${readOnly?'disabled':''}>${icon('plus')}<span>Add</span></button>`;
 // one entry in a list. In a wallet's own list (`ctx` is that wallet) a move reads "To Cash" or "From Neo", with its sign.
@@ -1067,7 +1096,7 @@ function vCalendar(){
   for(let d=1;d<=n;d++){
     const k=cur+'-'+pad(d),o=by[k],heat=o&&o.e&&maxE?Math.round(5+o.e/maxE*17):0;
     const lab=fmt(k,{month:'long',day:'numeric'})+(o&&o.i?', income '+money(o.i):'')+(o&&o.e?', spent '+money(o.e):'');
-    cells+=`<button type="button" class="cell${k===sel?' on':''}${k===today?' today':''}" data-act="day" data-day="${k}" aria-pressed="${k===sel}" aria-label="${esc(lab)}"${heat?` style="background:color-mix(in srgb,var(--heat) ${heat}%,transparent)"`:''}><b>${d}</b>${o&&o.i?`<span class="in">${short(r2(o.i))}</span>`:''}${o&&o.e?`<span class="out">-${short(r2(o.e))}</span>`:''}</button>`;
+    cells+=`<button type="button" class="cell${k===sel?' on':''}${k===today?' today':''}" data-act="day" data-day="${k}" aria-pressed="${k===sel}" aria-label="${esc(lab)}"${heat?` style="background:color-mix(in srgb,var(--heat) ${heat}%,transparent)"`:''}><b>${d}</b>${o&&o.i?`<span class="in"${fxAttr(fxKey('ci'+k),r2(o.i))}>${short(r2(o.i))}</span>`:''}${o&&o.e?`<span class="out"${fxAttr(fxKey('ce'+k),r2(o.e),-1)}>-${short(r2(o.e))}</span>`:''}</button>`;
   }
   cells+='<div class="cell pad"></div>'.repeat((7-(first+n)%7)%7);
   const wk=[0,1,2,3,4,5,6].map(i=>`<span>${esc(new Intl.DateTimeFormat(undefined,{weekday:'narrow'}).format(new Date(2024,0,7+i)))}</span>`).join('');
@@ -1081,7 +1110,7 @@ function dayPanel(){
   if(list.length)body=`<div class="rows">${list.map(row).join('')}</div>`;
   else if(!allTx().length)body=`<div class="empty"><p class="et">No entries yet</p><p class="mute">Log what you spend and earn. Each day of the month fills in with its totals.</p><button class="btn" type="button" data-act="sample" ${readOnly?'disabled':''}>Fill this month with sample entries</button></div>`;
   else body=`<p class="mute" style="padding:14px 4px">Nothing logged on this day.</p>`;
-  return `<div class="dh2"><span>${esc(fmt(sel,{weekday:'long',month:'long',day:'numeric'}))}</span><span class="${net<0?'neg':'pos'}">${list.length?esc(signed(net)):''}</span></div>${body}<button class="add-row" type="button" data-act="add" ${readOnly?'disabled':''}>${icon('plus')}New transaction</button>`;
+  return `<div class="dh2"><span>${esc(fmt(sel,{weekday:'long',month:'long',day:'numeric'}))}</span><span class="${net<0?'neg':'pos'}"${fxAttr(fxKey('day'+sel),net)}>${list.length?esc(signed(net)):''}</span></div>${body}<button class="add-row" type="button" data-act="add" ${readOnly?'disabled':''}>${icon('plus')}New transaction</button>`;
 }
 
 function txBody(){
@@ -1090,7 +1119,7 @@ function txBody(){
   if(!list.length)return `<p class="mute" style="padding:8px 4px">${ql?'No entries match "'+esc(q.trim())+'" in this month.':'Nothing '+(only?'from '+esc(only):'logged')+' in '+esc(monthName(cur))+' yet.'}</p>`;
   let out='',last='';
   for(const t of list){
-    if(t.d!==last){last=t.d;const dl=list.filter(x=>x.d===t.d),n=r2(total(dl,'i')-total(dl,'e'));out+=`${out?'</div>':''}<div class="dgh"><span>${esc(fmt(t.d,{weekday:'short',month:'short',day:'numeric'}))}</span><span class="${n<0?'neg':'pos'}">${esc(signed(n))}</span></div>`+'<div class="gl rows">'}
+    if(t.d!==last){last=t.d;const dl=list.filter(x=>x.d===t.d),n=r2(total(dl,'i')-total(dl,'e'));out+=`${out?'</div>':''}<div class="dgh"><span>${esc(fmt(t.d,{weekday:'short',month:'short',day:'numeric'}))}</span><span class="${n<0?'neg':'pos'}"${fxAttr(fxKey('g'+t.d+'|'+ql),n)}>${esc(signed(n))}</span></div>`+'<div class="gl rows">'}
     out+=row(t);
   }
   return out+'</div>';
@@ -1105,7 +1134,7 @@ function group(arr){const m={};for(const t of arr)m[t.c]=r2((m[t.c]||0)+t.a);ret
 function donut(parts,sum){
   const r=48,C=2*Math.PI*r;let off=0;
   const segs=sum?parts.map(p=>{const len=p.v/sum*C,g=parts.length>1?Math.min(1.2,len/3):0;const s=`<circle r="${r}" cx="60" cy="60" fill="none" style="stroke:${p.c.col}" stroke-width="20" stroke-dasharray="${(len-g).toFixed(2)} ${(C-len+g).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`;off+=len;return s}).join(''):`<circle r="${r}" cx="60" cy="60" fill="none" style="stroke:var(--sel)" stroke-width="20"/>`;
-  return `<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="Spending by category">${segs}</svg><div class="dc"><span>Total</span><b style="--n:${wid(money(sum))}">${esc(money(sum))}</b></div></div>`;
+  return `<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="Spending by category">${segs}</svg><div class="dc"><span>Total</span><b style="--n:${wid(money(sum))}"${fxAttr(fxKey('donut'),sum,-1)}>${esc(money(sum))}</b></div></div>`;
 }
 // spending on sub-categories adds up into their main category; the parts stay in .kids for the drill-down
 function roll(parts){
@@ -1142,9 +1171,9 @@ function vCharts(){
   ${whoBar()}<div class="cg">
    <section class="card tall"><h2>${esc(finding)}</h2><p class="mute small">Expenses by category, ${esc(label)}</p>
     <div class="dwrap">${donut(byE,exp)}<div>${byE.length?byE.map(p=>crow(p,exp)).join(''):'<p class="mute">Add an expense to see where the money goes.</p>'}</div></div></section>
-   <section class="card"><h2>Balance</h2><p class="mute small">${esc(label)}</p><p class="big ${bal<0?'neg':'pos'}">${fitS(signed(bal))}</p>
-    <div class="hb"><span>Income</span><div class="track"><i style="width:${(inc/mx*100).toFixed(1)}%;background:var(--green)"></i></div><b>${esc(money(inc))}</b></div>
-    <div class="hb"><span>Expenses</span><div class="track"><i style="width:${(exp/mx*100).toFixed(1)}%;background:var(--red)"></i></div><b>${esc(money(exp))}</b></div>
+   <section class="card"><h2>Balance</h2><p class="mute small">${esc(label)}</p><p class="big ${bal<0?'neg':'pos'}">${fitS(signed(bal),fxAttr(fxKey('cbal'),bal))}</p>
+    <div class="hb"><span>Income</span><div class="track"><i style="width:${(inc/mx*100).toFixed(1)}%;background:var(--green)"></i></div><b${fxAttr(fxKey('cinc'),inc)}>${esc(money(inc))}</b></div>
+    <div class="hb"><span>Expenses</span><div class="track"><i style="width:${(exp/mx*100).toFixed(1)}%;background:var(--red)"></i></div><b${fxAttr(fxKey('cexp'),exp,-1)}>${esc(money(exp))}</b></div>
     ${inc>0?`<p class="mute small" style="margin-top:8px">You kept ${Math.max(0,Math.round(bal/inc*100))}% of what came in.</p>`:''}</section>
    <section class="card"><h2>Income by source</h2><p class="mute small">${esc(money(inc))} in total</p><div style="margin-top:10px">${byI.length?byI.map(p=>crow(p,inc)).join(''):'<p class="mute">No income logged.</p>'}</div></section>
    <section class="card wide"><h2>${pick?esc(fmt(pick,{weekday:'short',month:'short',day:'numeric'}))+': '+esc(money(perDay[pick]||0)):'Daily spending'}</h2><p class="mute small">Daily spending, about ${esc(money(r2(exp/days.length)))} a day. ${maxDay?'Busiest day '+esc(fmt(maxDay,{month:'short',day:'numeric'}))+'.':''} Tap a bar for its day.</p>
@@ -1163,7 +1192,7 @@ function vBudgets(){
   const now=new Date(),isNow=ymOf(dkey(now))===cur,daysLeft=isNow?daysIn(cur)-now.getDate()+1:0;
   const used=tb?ts/tb:0,R=50,C=2*Math.PI*R;
   const ring=`<div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" fill="none" style="stroke:var(--panel)" stroke-width="13"/>${used>0?`<circle cx="60" cy="60" r="${R}" fill="none" style="stroke:${left<0?'var(--red)':'var(--green)'}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(Math.min(1,used)*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/>`:''}</svg><span><b>${Math.round(used*100)}%</b>used</span></div>`;
-  const sumCard=bc.length?`<section class="card bsum">${ring}<div><p class="mute small">${esc(monthName(cur))}</p><p class="big ${left<0?'neg':''}">${fitS(left<0?money(-left)+' over':money(left)+' left')}</p>
+  const sumCard=bc.length?`<section class="card bsum">${ring}<div><p class="mute small">${esc(monthName(cur))}</p><p class="big ${left<0?'neg':''}">${fitS(left<0?money(-left)+' over':money(left)+' left',fxAttr(fxKey('bleft'),left))}</p>
     <div class="bbot"><span>${esc(money(ts))} spent</span><span>${esc(money(tb))} budget</span></div></div>
     ${isNow&&left>0?`<p class="bday">${daysLeft} day${daysLeft===1?'':'s'} left: about <b>${esc(money(r2(left/daysLeft)))}</b> a day keeps you on budget.</p>`:''}</section>`
     :`<section class="card"><h2>No budgets yet</h2><p class="mute" style="margin-top:6px">Pick a category below and set a monthly amount. Each one shows what is left as you log spending.</p></section>`;
@@ -1232,6 +1261,147 @@ function buildMag(){
   mg.innerHTML=[...bar.querySelectorAll('.nv')].map(n=>{n.style.setProperty('--ox',n.offsetLeft+'px');n.style.setProperty('--oy',n.offsetTop+'px');
     return `<span class="mnv" style="left:${n.offsetLeft}px;top:${n.offsetTop}px;width:${n.offsetWidth}px;height:${n.offsetHeight}px">${n.innerHTML}</span>`}).join('');
 }
+// ----- motion: sheets that slide, an amount that flies to its day, totals that roll, and the island that answers -----
+// With "Reduce Motion" on in the device's settings nothing here moves: every helper returns at once and things simply
+// appear, as the app did before.
+const RMQ=matchMedia('(prefers-reduced-motion: reduce)'),still=()=>RMQ.matches;
+const EOUT='cubic-bezier(.2,.8,.2,1)',EIN='cubic-bezier(.6,0,.9,.4)',ESP='cubic-bezier(.2,1.45,.4,1)';
+const pause=ms=>new Promise(r=>setTimeout(r,still()?0:ms));
+// one animation, towards the element's own state. It resolves when it ends, or after its time if the browser never ran
+// it (a hidden tab), so nothing ever waits on a frame that does not come.
+function fxMove(el,kf,o={}){
+  if(!el||still())return Promise.resolve();
+  let a;try{a=el.animate(kf,{duration:300,easing:EOUT,...o})}catch(e){return Promise.resolve()}
+  return Promise.race([a.finished.catch(()=>{}),new Promise(r=>setTimeout(r,(o.duration??300)+(o.delay||0)+80))]);
+}
+const fxRect=el=>{const r=el.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height}};
+const fxSeen=el=>{if(!el||!el.isConnected)return false;const r=el.getBoundingClientRect();return r.width>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};
+const fxLayer=()=>{let l=$('#fxl');if(!l){l=document.createElement('div');l.id='fxl';l.setAttribute('aria-hidden','true');document.body.append(l)}return l};
+// something small travels in an arc from one place to another: it runs evenly sideways and is thrown upwards
+function fly(from,to,text,cls,ms=560){
+  if(still())return Promise.resolve();
+  const o=document.createElement('div'),n=document.createElement('div');o.className='flyx';n.className='fly '+cls;n.textContent=text;o.append(n);fxLayer().append(o);
+  const w=n.offsetWidth,h=n.offsetHeight,x0=from.x+from.w/2-w/2,y0=from.y+from.h/2-h/2,x1=to.x+to.w/2-w/2,y1=to.y+to.h/2-h/2;
+  fxMove(o,[{transform:`translateX(${x0}px)`},{transform:`translateX(${x1}px)`}],{duration:ms,easing:'linear',fill:'forwards'});
+  return fxMove(n,[{transform:`translateY(${y0}px) scale(1)`},{transform:`translateY(${Math.min(y0,y1)-46}px) scale(1.12)`,offset:.38,easing:'ease-in'},{transform:`translateY(${y1}px) scale(.7)`}],{duration:ms,easing:'ease-out',fill:'forwards'}).then(()=>o.remove());
+}
+// digits roll like a counter from the old text to the new one, under a highlight that fades; only digits that change move
+function fxRoll(j){
+  const el=j.el;j.done=true;
+  if(!el.isConnected)return;
+  if(still()){el.textContent=j.to;return}
+  const n=Math.max(j.from.length,j.to.length),pa=j.from.padStart(n,' '),pb=j.to.padStart(n,' '),cs=getComputedStyle(el);
+  fxMove(el,[{backgroundColor:`color-mix(in srgb,var(${j.good?'--green':'--red'}) 20%,transparent)`},{backgroundColor:'rgba(0,0,0,0)'}],{duration:1100,easing:'ease-out'});
+  el.textContent='';el.classList.add('odo');
+  if(cs.display==='block'||cs.display==='flex'){el.classList.add('oblk');el.style.setProperty('--oj',/right|end/.test(cs.textAlign)?'flex-end':cs.textAlign==='center'?'center':'flex-start')}
+  let longest=0;
+  [...pb].forEach((ch,i)=>{
+    const old=pa[i],sp=document.createElement('span');
+    if(/\d/.test(ch)&&/\d/.test(old)&&ch!==old){
+      const seq=[+old];while(seq[seq.length-1]!==+ch)seq.push((seq[seq.length-1]+(j.up?1:9))%10);
+      sp.className='ocol';sp.innerHTML=`<i>${ch}</i><span class="ostr">${seq.map(x=>`<i>${x}</i>`).join('')}</span>`;
+      const ms=420+seq.length*45+(n-i)*30;longest=Math.max(longest,ms);
+      fxMove(sp.lastChild,[{transform:'translateY(0)'},{transform:`translateY(${-(seq.length-1)*100/seq.length}%)`}],{duration:ms,easing:'cubic-bezier(.25,.9,.25,1)',fill:'forwards'});
+    }else{sp.textContent=ch;if(ch!==old)fxMove(sp,[{opacity:0},{opacity:1}],{duration:260})}
+    el.append(sp);
+  });
+  setTimeout(()=>{if(el.isConnected&&el.classList.contains('odo')){el.textContent=j.to;el.classList.remove('odo','oblk')}},longest+80);
+}
+// after a redraw: the figures whose text changed since they were last shown under the same key
+const rolled=new Map();
+function fxScan(root){
+  const jobs=[];if(rolled.size>5000)rolled.clear();
+  for(const el of root.querySelectorAll('[data-roll]')){
+    const k=el.dataset.roll,v=+el.dataset.v,t=el.textContent,old=rolled.get(k);
+    rolled.set(k,{v,t});
+    if(old&&old.t!==t&&fxSeen(el))jobs.push({el,from:old.t,to:t,up:v>old.v,good:(v>old.v)===(el.dataset.g!=='-1')});
+  }
+  return jobs;
+}
+const fxCollapse=r=>{const h=r.offsetHeight,cs=getComputedStyle(r);r.style.overflow='hidden';return fxMove(r,[{height:h+'px',paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom,opacity:1,transform:'none'},{height:'0px',paddingTop:'0px',paddingBottom:'0px',opacity:0,transform:'translateX(24px)'}],{duration:300,fill:'forwards'})};
+const fxArrive=r=>{if(!fxSeen(r))return;const h=r.offsetHeight,cs=getComputedStyle(r);r.style.overflow='hidden';fxMove(r,[{height:'0px',paddingTop:'0px',paddingBottom:'0px',opacity:0},{height:h+'px',paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom,opacity:1}],{duration:300}).then(()=>{r.style.overflow=''})};
+// fxNext says what the redraw that follows should play: {id, from, t} for an entry just saved (its amount flies from the
+// Save button to its day), or {spark} for the place a deleted entry was. Without it, figures that changed simply roll
+// and entries that are new in the list on screen (from the other phone, or brought back by Undo) open softly.
+let fxNext=null,fxIds={ctx:'',ids:new Set()};
+function fxAfter(){
+  const root=$('#v-'+view),jobs=fxScan(root),p=fxNext;fxNext=null;
+  const rows=[...root.querySelectorAll('.row[data-id]')],ctx=[view,cur,only,sel,q].join('|'),ids=new Set(rows.map(r=>r.dataset.id));
+  const fresh=ctx===fxIds.ctx?rows.filter(r=>!fxIds.ids.has(r.dataset.id)):[];fxIds={ctx,ids};
+  if(still())return;
+  if(!p){fresh.forEach(fxArrive);jobs.forEach(fxRoll);return}
+  // the totals keep their old figure until the amount, or the spark, reaches them
+  jobs.forEach(j=>{j.el.textContent=j.from});
+  const row=p.id?rows.find(r=>r.dataset.id===p.id):null;if(row&&p.from)row.style.opacity='0';
+  (async()=>{
+    try{
+      let src=p.spark||null,landed=null;
+      if(p.from){
+        await pause(230);                                        // the sheet is on its way out
+        const t=p.t,cell=view==='calendar'?root.querySelector('.cell[data-day="'+t.d+'"]'):null;
+        const tgt=cell?cell.querySelector(t.k==='i'?'.in':'.out')||cell:row&&row.querySelector('.ra');
+        if(tgt&&fxSeen(tgt)){await fly(p.from,fxRect(tgt),t.k==='i'?'+'+money(t.a):money(-t.a),t.k==='i'?'pos':'neg',600);if(tgt.isConnected){src=fxRect(tgt);landed=tgt}}
+        if(row&&row.isConnected){row.style.opacity='';fxMove(row,[{opacity:0,transform:'scale(.96)'},{opacity:1,transform:'none'}],{duration:260})}
+      }
+      let late=0;
+      await Promise.all(jobs.map(async j=>{
+        if(src&&j.el!==landed&&fxSeen(j.el)){const d=late;late+=70;await pause(d);if(j.el.isConnected)await fly(src,fxRect(j.el),'','dot '+(j.good?'pos':'neg'),420)}
+        fxRoll(j);
+      }));
+    }finally{jobs.forEach(j=>{if(!j.done&&j.el.isConnected)j.el.textContent=j.to});if(row&&row.isConnected)row.style.opacity=''}
+  })();
+}
+const fxTab=o=>{const n=VIEWS.indexOf(view);if(n!==o)fxMove($('#v-'+view),[{transform:`translateX(${34*Math.sign(n-o)}px)`,opacity:0},{transform:'none',opacity:1}],{duration:300})};
+const fxRip=b=>{if(still())return;const r=document.createElement('i');r.className='rip';b.append(r);fxMove(r,[{transform:'scale(.2)',opacity:.5},{transform:'scale(2.4)',opacity:0}],{duration:460,fill:'forwards'}).then(()=>r.remove())};
+// a sheet slides in, and slides out before it really closes. While it leaves it takes no taps, so a quick second tap on
+// Save cannot save twice; opening it again while it leaves finishes the leaving first.
+const sheetKF=()=>matchMedia('(max-width:600px)').matches?[{transform:'translateY(100%)'},{transform:'none'}]:[{transform:'scale(.96)',opacity:0},{transform:'none',opacity:1}];
+const sheetEnd=d=>{const a=d._bye;if(!a)return;d._bye=null;d.inert=false;if(d.open)d.close();try{d.getAnimations({subtree:true}).forEach(x=>x.cancel())}catch(e){a.cancel()}};
+function pop(d){
+  sheetEnd(d);d.showModal();
+  if(!still())try{d.animate(sheetKF(),{duration:340,easing:EOUT})}catch(e){}
+}
+function shut(d){
+  if(!d||!d.open||d._bye)return Promise.resolve();
+  if(still()){d.close();return Promise.resolve()}
+  let a;try{a=d.animate(sheetKF().reverse(),{duration:200,easing:EIN,fill:'forwards'})}catch(e){d.close();return Promise.resolve()}
+  d._bye=a;d.inert=true;
+  try{d.animate([{opacity:1},{opacity:0}],{pseudoElement:'::backdrop',duration:200,fill:'forwards'})}catch(e){}
+  return Promise.race([a.finished.catch(()=>{}),new Promise(r=>setTimeout(r,280))]).then(()=>{if(d._bye===a)sheetEnd(d)});
+}
+document.addEventListener('cancel',e=>{if(e.target.tagName==='DIALOG'&&!still()){e.preventDefault();shut(e.target)}},true);
+// ----- the island: a short answer at the top of the screen, once the sheet that asked has gone -----
+let islT=0,islEl=null,islUndo=null;
+function toastOff(){
+  clearTimeout(islT);islUndo=null;const e=islEl;islEl=null;if(!e)return;
+  if(still()){e.remove();return}
+  const w=e.offsetWidth;fxMove(e.firstChild,[{opacity:1},{opacity:0}],{duration:120,fill:'forwards'});
+  fxMove(e,[{width:w+'px',height:'46px',opacity:1},{width:'92px',height:'28px',opacity:1,offset:.75},{width:'92px',height:'28px',opacity:0}],{duration:420,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).then(()=>e.remove());
+}
+// o: {title, text, ic, col, undo}. With `undo` it stays four seconds and carries an Undo button.
+function toast(o){
+  const open=[...document.querySelectorAll('dialog[open]')];
+  if(open.some(d=>!d._bye))return;                             // another sheet is still up: the island would hide behind it
+  clearTimeout(islT);
+  islT=setTimeout(()=>{
+    toastOff();
+    const e=document.createElement('div');e.className='isl';e.setAttribute('role','status');
+    e.innerHTML=`<span class="isw"><span class="tic" style="--c:${o.col||'var(--green)'}">${icon(o.ic||'check')}</span><span class="tt"><b>${esc(o.title)}</b>${o.text?`<span>${esc(o.text)}</span>`:''}</span>${o.undo?'<button type="button" class="tun" data-act="undo">Undo</button>':''}</span>`;
+    document.body.append(e);islEl=e;islUndo=o.undo||null;
+    const w=e.offsetWidth;fxMove(e,[{width:'92px',height:'28px'},{width:w+'px',height:'46px'}],{duration:560,easing:ESP});fxMove(e.firstChild,[{opacity:0},{opacity:1}],{duration:260,delay:170,fill:'backwards'});
+    islT=setTimeout(toastOff,o.undo?4200:2400);
+  },open.length&&!still()?240:0);
+}
+// an entry or a move was deleted: its sheet leaves, its row closes up, the totals follow, and Undo can bring it back
+function gone(t,d){
+  const undo=()=>{const m=ymOf(t.d);(S.months[m]||(S.months[m]={}))[t.id]=t;persist(m);render()};
+  shut(d).then(async()=>{
+    const r=[...document.querySelectorAll('#v-'+view+' .row[data-id]')].find(x=>x.dataset.id===t.id),c=view==='calendar'&&t.k!=='t'?$('#v-calendar .cell[data-day="'+t.d+'"]'):null;
+    if(r&&fxSeen(r)){fxNext={spark:fxRect(r.querySelector('.ra'))};await fxCollapse(r)}else if(c&&fxSeen(c))fxNext={spark:fxRect(c)};
+    render();
+    toast({ic:'x',col:'var(--red)',title:'Deleted',text:(t.k==='t'?wal(t.w).name+' → '+wal(t.w2).name:cat(t.c).name)+' · '+money(t.a),undo});
+  });
+}
 function render(){
   P=people();if(only&&!P.includes(only))only='';
   document.querySelectorAll('.nv').forEach(n=>n.classList.toggle('on',n.dataset.v===view));moveLens();
@@ -1239,7 +1409,8 @@ function render(){
   $('#v-'+view).innerHTML={calendar:vCalendar,transactions:vTransactions,charts:vCharts,budgets:vBudgets,settings:vSettings}[view]();
   $('#sync').textContent=STATUS[status];
   $('#note').hidden=!note;$('#note').textContent=note;
-  if($('#wld').open)drawWal();                     // the wallets sheet stays open while an entry is changed over it
+  if($('#wld').open&&!$('#wld')._bye)drawWal();    // the wallets sheet stays open while an entry is changed over it
+  fxAfter();
 }
 function route(){const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!=='settings')view=h;render()}
 
@@ -1258,9 +1429,11 @@ const fPick=()=>$('#txf input[name=c]:checked');
 const fSteps=()=>{const p=fPick(),m=p?top(cat(p.value)):null;return ['amount','cat',...(m&&subsOf(m.id).length?['sub']:[]),...(m&&isDebt(m.id)?['who']:[]),...(S.wal?['wal']:[]),'more']};
 function goStep(want){
   const f=$('#txf'),st=fSteps(),i=Math.max(0,st.indexOf(want)),p=fPick(),c=p?cat(p.value):null,m=c?top(c):null,k=f.elements.k.value,a=parseAmt($('#f-a').value);
+  const pi=st.indexOf(fStep);
   if(fStep!==st[i])$('#txd').scrollTop=0;             // a new step starts at its top
   fStep=st[i];
   f.querySelectorAll('.wstep').forEach(e=>{e.hidden=e.dataset.s!==fStep});
+  if(pi>=0&&pi!==i)fxMove(f.querySelector('.wstep:not([hidden])'),[{transform:`translateX(${30*Math.sign(i-pi)}px)`,opacity:0},{transform:'none',opacity:1}],{duration:280});
   $('#f-ix').hidden=i>0;$('#f-ib').hidden=i===0;
   $('#f-stp').textContent=`Step ${i+1} of ${st.length}`;
   $('#f-prog').innerHTML=st.map((_,x)=>`<i${x<=i?' class="on"':''}></i>`).join('');
@@ -1315,13 +1488,13 @@ function openCat(id,k,p){
   $('#c-del').hidden=!(c&&c.custom);$('#c-del').textContent='Delete';
   $('#c-reset').hidden=!(c&&!c.custom&&S.cats[c.id]);
   $('#c-err').hidden=true;
-  $('#cd').showModal();
+  pop($('#cd'));
   if(!c)$('#c-n').focus();
 }
 function catSaved(id){
-  rebuild();persist('settings');$('#cd').close();
+  rebuild();persist('settings');shut($('#cd'));
   if($('#txd').open){const k=cat(id).k,f=$('#txf');if(id!=='?'){f.elements.k.value=k;chips(k,id);afterPick(cat(id).p?'sub':'cat')}else{chips(f.elements.k.value,f.querySelector('input[name=c]:checked')?.value);goStep(fStep)}}
-  render();
+  render();toast(id==='?'?{ic:'x',col:'var(--mute)',title:'Category deleted'}:{title:'Category saved',text:cat(id).name});
 }
 $('#cf').addEventListener('submit',e=>{
   e.preventDefault();
@@ -1368,8 +1541,8 @@ function openTx(id){
   $('#f-by').innerHTML=P.length<2?'':P.map(p=>`<label><input type="radio" name="by" value="${esc(p)}"${p===bs?' checked':''}><span>${esc(p)}</span></label>`).join('');
   $('#f-del').hidden=!t;$('#f-del').textContent='Delete';$('#f-cur').textContent=S.currency;
   $('#f-err').hidden=true;
-  $('#txd').showModal();
-  goStep(t?'more':'amount');                       // an existing entry opens on its details; the line on top leads back to the rest
+  pop($('#txd'));
+  fStep=null;goStep(t?'more':'amount');                       // an existing entry opens on its details; the line on top leads back to the rest
 }
 function parseAmt(v){v=String(v).replace(/[\s ]/g,'');v=/^\d+,\d{1,2}$/.test(v)?v.replace(',','.'):v.replace(/,/g,'');const n=parseFloat(v.replace(/[^\d.]/g,''));return isFinite(n)&&n<=1e12?r2(n):NaN}
 function removeTx(t){const m=ymOf(t.d);if(S.months[m]){delete S.months[m][t.id];if(!Object.keys(S.months[m]).length)delete S.months[m]}}
@@ -1377,6 +1550,7 @@ const fail=(el,msg)=>{el.textContent=msg;el.hidden=false};
 
 $('#txf').addEventListener('submit',e=>{
   e.preventDefault();
+  if($('#txd')._bye)return;                         // the sheet is already leaving with what was saved
   // Enter on an early step of a new entry means Next, not Save
   if(!editing&&fStep!=='more'){const nx=$('#f-next');if(!nx.hidden&&!nx.disabled)stepBy(1);return}
   const f=e.target,k=f.elements.k.value,a=parseAmt($('#f-a').value),d=$('#f-d').value,picked=f.querySelector('input[name=c]:checked');
@@ -1395,20 +1569,22 @@ $('#txf').addEventListener('submit',e=>{
   if(its.length){t.items=its;if(fIcur)t.icur=fIcur}
   if(editing&&ymOf(editing.d)!==ymOf(d)){removeTx(editing);persist(ymOf(editing.d))}
   const m=ymOf(d);(S.months[m]||(S.months[m]={}))[t.id]=t;persist(m);
-  sel=d;cur=m;$('#txd').close();render();
+  const was=editing,sub=e.submitter&&e.submitter.offsetParent?e.submitter:$('#f-next');
+  sel=d;cur=m;fxNext={id:t.id,from:fxRect(sub),t};shut($('#txd'));render();
+  toast({title:was?'Updated':'Saved',text:cat(t.c).name+' \u00b7 '+(t.k==='i'?'+'+money(t.a):money(-t.a))});
 });
 $('#f-del').addEventListener('click',()=>{
   if(!editing)return;
   if(!delArmed){delArmed=true;$('#f-del').textContent='Tap again to delete';return}
-  removeTx(editing);persist(ymOf(editing.d));$('#txd').close();render();
+  const t=editing;removeTx(t);persist(ymOf(t.d));gone(t,$('#txd'));
 });
 $('#bf').addEventListener('submit',e=>{
   e.preventDefault();
   const a=parseAmt($('#b-a').value);
   if(!(a>0))return fail($('#b-err'),'Enter an amount above zero.');
-  S.budgets[bCat]=a;persist('settings');$('#bd').close();render();
+  S.budgets[bCat]=a;persist('settings');shut($('#bd'));render();toast({title:'Budget set',text:cat(bCat).name+' \u00b7 '+money(a)});
 });
-$('#b-del').addEventListener('click',()=>{delete S.budgets[bCat];persist('settings');$('#bd').close();render()});
+$('#b-del').addEventListener('click',()=>{delete S.budgets[bCat];persist('settings');shut($('#bd'));render();toast({ic:'x',col:'var(--mute)',title:'Budget removed',text:cat(bCat).name})});
 // ----- wallets: the stacked cards, typing the amounts, and moving money between two wallets -----
 // wlS: which screen of the sheet. wlOpen: the card that shows its entries. wlM: the move being made or edited.
 // wlRow: the sheet was opened from a move in a list, so finishing closes it instead of going back to the cards.
@@ -1436,11 +1612,12 @@ function drawWal(){
   }
   const card=w=>{
     const on=wlOpen===w.id,list=on?allTx().filter(t=>t.k==='t'?t.w===w.id||t.w2===w.id:walOf(t)===w.id).sort((x,y)=>y.d.localeCompare(x.d)||String(y.id).localeCompare(String(x.id))):[];
-    return `<button type="button" class="bc ${w.id}" data-act="walcard" data-w="${w.id}" aria-expanded="${on}">${walIcon(w.id,'m')}<span><b>${w.name}</b><small>${w.note}</small></span><span class="bca"><b>${esc(money(walBal(w.id)))}</b><small>${walPct(w.id)}% of the total</small></span></button>`
+    return `<button type="button" class="bc ${w.id}" data-act="walcard" data-w="${w.id}" aria-expanded="${on}">${walIcon(w.id,'m')}<span><b>${w.name}</b><small>${w.note}</small></span><span class="bca"><b${fxAttr('wal|'+w.id,walBal(w.id))}>${esc(money(walBal(w.id)))}</b><small>${walPct(w.id)}% of the total</small></span></button>`
       +(on?(list.length?`<div class="gl rows wlr">${list.slice(0,6).map(t=>row(t,w.id)).join('')}</div>${list.length>6?`<p class="foot">And ${list.length-6} more. The List tab has every entry.</p>`:''}`:`<p class="foot">Nothing on this wallet yet.</p>`):'');
   };
   const open=WAL.find(w=>w.id===wlOpen),rest=WAL.filter(w=>w!==open);
-  b.innerHTML=`<div class="wtot"><span>In your wallets</span><b>${esc(money(walAll()))}</b></div><div class="wstk">${open?card(open):''}${rest.map(card).join('')}</div>${wlMsg?`<p class="wlmsg" role="status">${esc(wlMsg)}</p>`:''}<button type="button" class="wgo" data-act="walmove" ${readOnly?'disabled':''}>Move money</button><button type="button" class="drow tint" data-act="walset" ${readOnly?'disabled':''}>Set the amounts</button>`;
+  b.innerHTML=`<div class="wtot"><span>In your wallets</span><b${fxAttr('wal|all',walAll())}>${esc(money(walAll()))}</b></div><div class="wstk">${open?card(open):''}${rest.map(card).join('')}</div>${wlMsg?`<p class="wlmsg" role="status">${esc(wlMsg)}</p>`:''}<button type="button" class="wgo" data-act="walmove" ${readOnly?'disabled':''}>Move money</button><button type="button" class="drow tint" data-act="walset" ${readOnly?'disabled':''}>Set the amounts</button>`;
+  fxScan(b).forEach(fxRoll);                                   // the cards roll to their new amounts after a move
 }
 // under the amount of a move: what both wallets end at
 function walFxLine(){
@@ -1452,10 +1629,10 @@ function openWal(t){
   if(readOnly&&(!S.wal||t))return;
   wlRow=!!t;wlDel=false;wlMsg='';if(!t)wlOpen='';
   if(t){wlS='move';wlM={id:t.id,a:String(t.a),f:t.w,t:t.w2,d:t.d}}else{wlS=S.wal?'cards':'set';wlM=null}
-  drawWal();$('#wld').showModal();
+  drawWal();pop($('#wld'));
 }
 const walKeep=()=>{if(wlM&&$('#wl-a')){wlM.a=$('#wl-a').value;wlM.d=$('#wl-d').value}};
-const walDone=()=>{wlM=null;wlDel=false;if(wlRow)$('#wld').close();else wlS='cards';render()};
+const walDone=()=>{wlM=null;wlDel=false;if(wlRow)shut($('#wld'));else wlS='cards';render()};
 // typing the amounts: the wallet's starting number becomes the typed amount minus what its entries add up to
 function walSetSave(){
   const base={};
@@ -1478,6 +1655,7 @@ function walMoveSave(){
   if(old&&ymOf(old.d)!==ymOf(d)){removeTx(old);persist(ymOf(old.d))}
   const mo=ymOf(d);(S.months[mo]||(S.months[mo]={}))[t.id]=t;persist(mo);
   wlMsg=`Moved ${money(a)} from ${wal(m.f).name} to ${wal(m.t).name}`;walDone();
+  if(wlRow)toast({ic:'swap',col:'var(--mute)',title:(old?'Updated ':'Moved ')+money(a),text:wal(m.f).name+' \u2192 '+wal(m.t).name});
 }
 $('#wlf').addEventListener('submit',e=>{e.preventDefault();if(readOnly)return;if(wlS==='set')walSetSave();else if(wlS==='move')walMoveSave()});
 // the wallet step of the entry form: what each wallet holds now, and what it would hold once this entry is saved
@@ -1492,7 +1670,7 @@ function openNotes(){
   const [now,...earlier]=NOTES;
   $('#n-body').innerHTML=`<p class="relh">Version ${esc(now[0])}<span class="mute">${day(now[1])}</span></p><div class="gl">${lines(now[2])}</div>`
     +`<p class="dgh">Earlier versions</p><div class="gl">${earlier.map(v=>`<details class="reld"><summary><b>${esc(v[0])}</b><span class="mute">${day(v[1])}</span>${icon('chevR')}</summary>${lines(v[2])}</details>`).join('')}</div>`;
-  $('#nd').showModal();
+  pop($('#nd'));
 }
 // the Items sheet works on a copy; the tick puts the copy on the entry being added or edited
 let fItems=[],fIcur='',itWork=[],itCur='';
@@ -1508,26 +1686,26 @@ function takeLines(){
   const lines=$('#it-t').value.split(/\n/).map(itemLine).filter(x=>x[0]);
   itWork=cleanItems([...itWork,...lines]);$('#it-t').value='';drawItems();
 }
-function openItems(){itWork=fItems.map(x=>[...x]);itCur=fIcur;$('#it-t').value='';$('#it-err').hidden=true;drawItems();$('#itd').showModal()}
+function openItems(){itWork=fItems.map(x=>[...x]);itCur=fIcur;$('#it-t').value='';$('#it-err').hidden=true;drawItems();pop($('#itd'))}
 $('#itf').addEventListener('submit',e=>{
   e.preventDefault();takeLines();
   // room is worked out for the fullest entry this form can make, so saving later never has to cut the list again
   const fit=itemsFit({id:'x'.repeat(24),k:'e',a:1e11,c:'x'.repeat(24),d:'2026-01-01',n:'x'.repeat(120),by:'x'.repeat(20),to:'x'.repeat(30),icur:'x'.repeat(6)},itWork);
   if(fit.length<itWork.length){const cut=itWork.length-fit.length;itWork=fit;drawItems();return fail($('#it-err'),'An entry can hold '+itemCount(fit.length)+' of this length. The last '+cut+' '+(cut===1?'was':'were')+' left out. Tap the tick again to keep the list.')}
-  fItems=itWork;fIcur=itCur;itemsLabel();$('#itd').close();
+  fItems=itWork;fIcur=itCur;itemsLabel();shut($('#itd'));
 });
 // the name sheet: type a name, or tap one that is already on entries in this ledger
 function openWho(){
   const others=P.filter(p=>p!==who),box=$('#w-p');$('#w-n').value=who;
   box.hidden=!others.length;box.innerHTML='<span class="mute small">Already in this ledger</span>'+others.map(p=>`<button type="button" class="pill" data-act="whopick" data-p="${esc(p)}">${esc(p)}</button>`).join('');
-  $('#wd').showModal();
+  pop($('#wd'));
 }
 $('#wf').addEventListener('submit',e=>{
   e.preventDefault();
   const v=$('#w-n').value.trim().replace(/\s+/g,' ').slice(0,20);
   who=P.find(p=>p.toLowerCase()===v.toLowerCase())||v;      // the spelling already in the ledger wins, so one person stays one name
   try{who?localStorage.setItem(WK,who):localStorage.removeItem(WK)}catch(_){}
-  $('#wd').close();render();
+  shut($('#wd'));render();if(who)toast({ic:'person',col:'#5856d6',title:'Using as '+who});
 });
 // export copies everything as text; import replaces everything with pasted text, after a second tap
 let xMode='export',xArmed=null;
@@ -1543,7 +1721,7 @@ function openX(m){
     $('#x-help').textContent='This replaces the entries, budgets and categories here with the pasted ones.';
     go.className='drow';go.textContent='Replace my data with this';
   }
-  $('#xd').showModal();
+  pop($('#xd'));
 }
 function parseX(txt){
   let b;try{b=JSON.parse(txt)}catch(e){return null}
@@ -1570,7 +1748,7 @@ $('#x-go').addEventListener('click',()=>{
   if(!b){err.textContent='This is not Month Ledger data. Copy it again from Settings > Export.';err.hidden=false;xArmed=null;go.textContent='Replace my data with this';return}
   const n=Object.values(b.months).reduce((s,m)=>s+Object.keys(m||{}).length,0);
   if(xArmed!==t.value){xArmed=t.value;go.textContent='Tap again to replace with '+n+' entr'+(n===1?'y':'ies');return}
-  importX(b);$('#xd').close();
+  importX(b);shut($('#xd'));toast({title:'Imported',text:n+' entr'+(n===1?'y':'ies')});
 });
 // budget slider: drag the knob or use the arrow keys; it and the amount box stay in step
 let sMax=100,sStep=5;
@@ -1600,7 +1778,7 @@ function openBudget(id){
   bCat=id;const bc=cat(id);$('#b-for').innerHTML=chip(bc)+`<span><b>${esc(bc.name)}</b>${subsOf(id).length?'<span class="mute small">With its sub-categories</span>':''}</span>`;$('#b-cur').textContent=S.currency;
   $('#b-a').value=S.budgets[id]?String(S.budgets[id]):'';
   $('#b-del').hidden=!S.budgets[id];$('#b-err').hidden=true;
-  initSlider(id);$('#bd').showModal();if(matchMedia('(hover:hover)').matches)$('#b-a').focus();
+  initSlider(id);pop($('#bd'));if(matchMedia('(hover:hover)').matches)$('#b-a').focus();
 }
 function addSample(){
   if(readOnly)return;
@@ -1614,34 +1792,35 @@ function addSample(){
 }
 // erases transactions only; budgets, categories and currency are kept
 function eraseTx(){
-  const keys=Object.keys(S.months);
+  const keys=Object.keys(S.months),gonen=allTx().length;
   if(S.wal){const keep={};for(const w of WAL)keep[w.id]=walBal(w.id);S.wal=keep}      // the entries go, what each wallet holds stays
   S.months={};eraseArmed=false;
   if(mode==='db'){keys.forEach(persist);if(S.wal)persist('settings')}else saveLocal();
-  render();
+  render();toast({ic:'x',col:'var(--red)',title:'Erased',text:gonen+' entr'+(gonen===1?'y':'ies')});
 }
 
 document.addEventListener('click',e=>{
   const nv=e.target.closest('a.nv');
-  if(nv){view=nv.dataset.v;render();return}
+  if(nv){const o=VIEWS.indexOf(view);view=nv.dataset.v;render();fxTab(o);return}
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
   const a=b.dataset.act;
   if(a==='prev'||a==='next'){cur=shiftM(cur,a==='prev'?-1:1);sel=defaultSel();chartDay=null;render()}
   else if(a==='today'){sel=dkey(new Date());cur=ymOf(sel);render()}
   else if(a==='day'){sel=b.dataset.day;render()}
   else if(a==='add')openTx(null);
-  else if(a==='tx'){const t=findTx(b.dataset.id);if(t&&t.k==='t')openWal(t);else openTx(b.dataset.id)}
+  else if(a==='tx'){const t=findTx(b.dataset.id);if(!t)return;if(t.k==='t')openWal(t);else openTx(t.id)}      // a row whose entry is already gone does nothing
   else if(a==='wallets')openWal();
-  else if(a==='walback'){if(wlS!=='cards'&&!wlRow&&S.wal){wlS='cards';wlM=null;wlDel=false;drawWal()}else b.closest('dialog').close()}
+  else if(a==='walback'){if(wlS!=='cards'&&!wlRow&&S.wal){wlS='cards';wlM=null;wlDel=false;drawWal()}else shut(b.closest('dialog'))}
   else if(a==='walcard'){wlOpen=wlOpen===b.dataset.w?'':b.dataset.w;wlMsg='';drawWal()}
   else if(a==='walset'){wlS='set';drawWal()}
   else if(a==='walmove'){const f=wlOpen||'neo';wlS='move';wlDel=false;wlMsg='';wlM={id:null,a:'',f,t:f==='cash'?'whish':'cash',d:dkey(new Date())};drawWal()}
   else if(a==='walswap'){walKeep();[wlM.f,wlM.t]=[wlM.t,wlM.f];drawWal()}
-  else if(a==='wkey'){const el=$('#wl-a'),x=b.dataset.k;let v=el.value;if(x==='⌫')v=v.slice(0,-1);else if(x==='.'){if(!v.includes('.'))v=(v||'0')+'.'}else v=(v==='0'?'':v)+x;el.value=numOnly(v).slice(0,13);walFxLine()}
+  else if(a==='wkey'){const el=$('#wl-a'),x=b.dataset.k;let v=el.value;if(x==='⌫')v=v.slice(0,-1);else if(x==='.'){if(!v.includes('.'))v=(v||'0')+'.'}else v=(v==='0'?'':v)+x;el.value=numOnly(v).slice(0,13);walFxLine();fxRip(b)}
   else if(a==='waldo')walMoveSave();
-  else if(a==='waldel'){if(!wlDel){walKeep();wlDel=true;drawWal();return}const old=findTx(wlM.id);if(old){removeTx(old);persist(ymOf(old.d))}wlMsg='';walDone()}
-  else if(a==='settings'){view='settings';render()}
-  else if(a==='close')b.closest('dialog').close();
+  else if(a==='waldel'){if(!wlDel){walKeep();wlDel=true;drawWal();return}const old=findTx(wlM.id);if(old){removeTx(old);persist(ymOf(old.d))}wlMsg='';if(wlRow&&old){wlM=null;wlDel=false;gone(old,$('#wld'))}else walDone()}
+  else if(a==='settings'){const o=VIEWS.indexOf(view);view='settings';render();fxTab(o)}
+  else if(a==='undo'){const f=islUndo;toastOff();if(f)f()}
+  else if(a==='close')shut(b.closest('dialog'));
   else if(a==='seg'){period=b.dataset.p;chartDay=null;render()}
   else if(a==='bar'){chartDay=b.dataset.day;render()}
   else if(a==='budget')openBudget(b.dataset.c);
@@ -1660,11 +1839,11 @@ document.addEventListener('click',e=>{
   else if(a==='who')openWho();
   else if(a==='whopick')$('#w-n').value=b.dataset.p;
   else if(a==='topick'){$('#f-to').value=b.dataset.p;stepBy(1)}
-  else if(a==='txback'){const st=fSteps(),i=st.indexOf(fStep);if(i>0)goStep(st[i-1]);else b.closest('dialog').close()}
+  else if(a==='txback'){const st=fSteps(),i=st.indexOf(fStep);if(i>0)goStep(st[i-1]);else shut(b.closest('dialog'))}
   else if(a==='txnext'){if(fStep==='more'){const f=$('#txf');f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}else stepBy(1)}
   else if(a==='step')goStep(b.dataset.s);
   else if(a==='justmain'){const p=fPick();if(p){chips($('#txf').elements.k.value,top(cat(p.value)).id);afterPick('sub')}}
-  else if(a==='key'){const el=$('#f-a'),x=b.dataset.k;let v=el.value;if(x==='\u232b')v=v.slice(0,-1);else if(x==='.'){if(!v.includes('.'))v=(v||'0')+'.'}else v=(v==='0'?'':v)+x;el.value=numOnly(v).slice(0,13);goStep('amount')}
+  else if(a==='key'){const el=$('#f-a'),x=b.dataset.k;let v=el.value;if(x==='\u232b')v=v.slice(0,-1);else if(x==='.'){if(!v.includes('.'))v=(v||'0')+'.'}else v=(v==='0'?'':v)+x;el.value=numOnly(v).slice(0,13);goStep('amount');fxRip(b)}
   else if(a==='only'){only=b.dataset.p;chartDay=null;render()}
   else if(a==='theme'){theme=b.dataset.t;try{localStorage.setItem(TK,theme)}catch(e){}applyTheme();render()}
 });
