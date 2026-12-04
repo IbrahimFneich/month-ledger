@@ -18,12 +18,14 @@ const sySave=()=>{try{if(sy)localStorage.setItem(SK,JSON.stringify(sy));else loc
 // An older version of the app keeps only the entry fields it knows, so it drops newer ones (who added an entry, the person on a
 // debt) from what it receives. After an update the phone asks for the whole ledger once, and anything dropped comes back from
 // the server. Raise SY_V whenever an entry gains a field.
-const SY_V=4;
+const SY_V=5;
 if(sy&&sy.v!==SY_V){sy.since=0;sy.v=SY_V;sySave()}
 const canon=v=>JSON.stringify(v==null?null:v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(q=>[q,x[q]])):x);
-// A move between wallets travels as its own row ("meta|t:<id>") and the wallet amounts as "meta|wallets". A phone still on
+// A move between wallets travels as its own row ("meta|t:<id>"), one person's wallet amounts as "meta|wallets" and two
+// people's wallets (who they are, and the amounts) as "meta|wals", a row of its own so that a phone still on the version
+// with three wallets cannot overwrite it. A phone still on
 // an older version skips meta rows it does not know; sent as an entry, a move would show there as an expense.
-const syFlat=()=>{const o={};for(const m in S.months)for(const id in S.months[m]){const t=S.months[m][id];o[(t.k==='t'?'meta|t:':'tx|')+id]=t}for(const id in S.budgets)o['budget|'+id]=S.budgets[id];for(const id in S.cats)o['cat|'+id]=S.cats[id];o['meta|currency']=S.currency;if(S.wal)o['meta|wallets']=S.wal;return o};
+const syFlat=()=>{const o={};for(const m in S.months)for(const id in S.months[m]){const t=S.months[m][id];o[(t.k==='t'?'meta|t:':'tx|')+id]=t}for(const id in S.budgets)o['budget|'+id]=S.budgets[id];for(const id in S.cats)o['cat|'+id]=S.cats[id];o['meta|currency']=S.currency;if(S.wal)o['meta|wallets']=S.wal;if(S.wals)o['meta|wals']=S.wals;return o};
 // a code is ML- plus 20 letters and digits; O, I and L are read as 0 and 1, so a mistyped code still works
 const syNorm=c=>{let t=String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');if(t.length===22&&t.startsWith('ML'))t=t.slice(2);t=t.replace(/O/g,'0').replace(/[IL]/g,'1');return t.length===20&&[...t].every(ch=>SY_ABC.includes(ch))?'ML'+t:''};
 const syShow=k=>'ML-'+k.slice(2).match(/.{5}/g).join('-');
@@ -46,7 +48,9 @@ async function syRpc(args){
 // what changed on this phone since the last agreement goes into pending
 function syDiff(){
   if(!sy)return;const cur=syFlat(),now=Date.now();let ch=false;
-  const put=(k,d)=>{const sh=sy.shadow[k],m=Math.max(now,(sh?sh.m:0)+1);sy.shadow[k]={j:canon(d),m};sy.pending[k]={d,m};ch=true};
+  // wallet amounts a phone worked out by itself (auto) go up with the lowest change time there is, so amounts somebody
+  // typed always win, even on a phone that met the typed row while it was still on a version that could not read it
+  const put=(k,d)=>{const sh=sy.shadow[k],m=k==='meta|wals'&&d&&d.auto?1:Math.max(now,(sh?sh.m:0)+1);sy.shadow[k]={j:canon(d),m};sy.pending[k]={d,m};ch=true};
   for(const k in cur){const sh=sy.shadow[k];if(!sh||sh.j!==canon(cur[k]))put(k,cur[k])}
   for(const k in sy.shadow)if(!(k in cur)&&sy.shadow[k].j!=='null')put(k,null);
   if(ch){sySave();syKick()}
@@ -61,7 +65,7 @@ function syApply(items){
     ch.push(it);
   }
   if(!ch.length)return false;
-  const raw={currency:S.currency,budgets:{...S.budgets},cats:{...S.cats},wal:S.wal,months:{}};
+  const raw={currency:S.currency,budgets:{...S.budgets},cats:{...S.cats},wal:S.wal,wals:S.wals,months:{}};
   for(const m in S.months)raw.months[m]={...S.months[m]};
   for(const it of ch){
     const d=it.data,mv=it.kind==='meta'&&String(it.id).startsWith('t:'),id=mv?String(it.id).slice(2):it.id;
@@ -72,6 +76,7 @@ function syApply(items){
     else if(it.kind==='cat'){if(d==null)delete raw.cats[it.id];else raw.cats[it.id]=d}
     else if(it.kind==='meta'&&it.id==='currency'&&typeof d==='string')raw.currency=d;
     else if(it.kind==='meta'&&it.id==='wallets')raw.wal=d;
+    else if(it.kind==='meta'&&it.id==='wals')raw.wals=d;
   }
   loadSettings(raw);S.months={};
   for(const m in raw.months){if(!/^\d{4}-\d{2}$/.test(m))continue;const c=clean(raw.months[m]);if(Object.keys(c).length)S.months[m]=c}
@@ -136,7 +141,7 @@ async function syJoin(how){
     if(remote&&local){syFound={key,r,remote,local};syDialog('choose');return}
   }
   sy={key,since:0,shadow:{},pending:{},v:SY_V};
-  if(how==='replace'){S.months={};S.budgets={};S.cats={};delete S.wal;rebuild()}
+  if(how==='replace'){S.months={};S.budgets={};S.cats={};delete S.wal;delete S.wals;rebuild()}
   syApply(r.items);sy.since=r.seq;
   syDiff();                                                      // whatever only this phone has goes up
   syStore();sySave();syFound=null;status='sync';render();syDialog();syKick();
