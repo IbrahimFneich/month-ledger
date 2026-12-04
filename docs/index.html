@@ -533,6 +533,20 @@ dialog::backdrop{touch-action:none}
 .tun{height:30px;padding:0 13px;border:0;border-radius:15px;background:rgba(255,255,255,.2);color:#fff;font-weight:700;font-size:14px;flex:none}
 @media (prefers-reduced-motion:no-preference){dialog[open]::backdrop{animation:bdin .28s ease-out}}
 @keyframes bdin{from{opacity:0}}
+/* wallets for two people: a card per kind with its split inside, the wallets inside an open card, the owner's ring */
+.bc.split{row-gap:9px}
+.bc.split:has(+.bc){padding-bottom:24px}   /* the next card overlaps this one: keep the chips clear of it */
+.spl{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.spl i{font-style:normal;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.2);white-space:nowrap}
+.bc.cash .spl i{background:rgba(0,0,0,.1)}
+.wsub{display:grid;gap:8px;margin:8px 0 16px}
+.wsub .wlr,.wsub .foot{margin:0 0 0 18px}   /* a wallet's entries sit under it, stepped in */
+.wsub .gl:has(>.wr[aria-expanded=true]){box-shadow:inset 0 0 0 2px var(--green)}
+button.wr{border:0;background:none;width:100%;text-align:left;font:inherit;color:inherit}
+.wr .wra .i{width:16px;height:16px;color:var(--mute)}
+.chips.cwho label>span{height:32px;padding:0 13px;font-size:14px}
+.ic .wl.mk[style]{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--c)}
+.gl .ic .wl.mk[style]{box-shadow:0 0 0 2px var(--grp),0 0 0 3.5px var(--c)}
 .tg{display:inline-block;vertical-align:top;margin-top:1.5px;max-width:12em}
 .pill.tc{background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 55%,var(--ink))}
 img{max-width:100%}
@@ -705,11 +719,12 @@ const fmt=(k,o)=>new Intl.DateTimeFormat(undefined,o).format(parseD(k));
 const monthName=m=>fmt(m,{month:'long',year:'numeric'});
 const VIEWS=['calendar','transactions','charts','budgets','settings'];
 // the version of this page, shown in Settings; the app's build script raises the last number with every update that ships
-const VER='1.0.16';
+const VER='1.0.17';
 // What changed in each version, newest first: [version, date, [lines]]. The first entry is the version being built; the
 // app's build script refuses to build otherwise, so no version ships without its note. Written for the people using the
 // app: what they can now do, in plain words.
 const NOTES=[
+['1.0.17','2026-12-04',['With two people in the ledger, each has their own Neo, Whish and cash, and there is one common cash.','The wallets sheet keeps its three cards. Each shows how much is yours, the other person\'s and common; tap a card to open it.','A new entry asks what kind of wallet paid, then whose.','Money moves between any two wallets.','The cash you had, and every entry saved so far, is the common cash.']],
 ['1.0.16','2026-12-03',['The app moves now: sheets slide in and out, steps and tabs glide, and the keys answer your tap.','When you save, the amount flies from the Save button to its day, and the totals roll to their new figure like a counter.','A black island at the top answers what you did: Saved, Updated, Deleted, Moved and more.','A deleted entry or move can be brought back with Undo for four seconds.','With Reduce Motion turned on in the iPhone\'s settings, nothing moves.']],
 ['1.0.15','2026-12-03',['The page behind an open sheet no longer scrolls. Dragging on a sheet, on the dimmed area around it, or past the end of a long sheet leaves everything behind it still.','A sheet goes back to its top when it moves to its next step.']],
 ['1.0.14','2026-12-03',['Wallets: the app can track what is in cash, in Neo and in Whish. Tap the wallet button on Calendar and type what each one holds, once.','A new entry then asks which wallet paid, or which one the money went into, and shows what the wallet would hold after.','Move money between wallets from the wallets sheet. A move shows in the day list and counts as neither income nor spending.','Entries saved before the wallets count as cash.']],
@@ -922,23 +937,63 @@ const signed=n=>(n>0?'+':'')+money(n);
 const short=n=>n>=1e6?r1(n/1e6)+'M':n>=1e4?r1(n/1e3)+'k':n.toLocaleString(undefined,{maximumFractionDigits:n<100?2:0});
 const items=m=>Object.values(S.months[m]||{});
 const allTx=()=>Object.values(S.months).flatMap(o=>Object.values(o));
-// Wallets: the places the money sits. Nothing here applies until the amounts are typed once; S.wal then holds a starting
-// number per wallet, and a wallet shows that number plus every entry on it. An entry with no wallet counts as cash, so
-// the entries saved before wallets existed are cash entries. A move between two wallets is an entry of kind 't'.
+// Wallets: the places the money sits. Nothing here applies until the amounts are typed once. A wallet shows a starting
+// number plus every entry on it; a move between two wallets is an entry of kind 't'.
+// One person has three wallets: cash, Neo and Whish (S.wal holds their starting numbers).
+// Two people or more have a common cash, and a cash, a Neo and a Whish each: S.wals = {own:[names], base:{id:number}}.
+// A wallet id is then 'cash' for the common cash, or '<kind>.<n>' for person n of `own`. Ids from before stay valid and
+// nothing stored is rewritten: 'cash', or no wallet at all, is the common cash, and 'neo' and 'whish' are the first person's.
 const WLOGO={neo:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAAwFBMVEX////+/v7+/f39/f38/Pz9+vv7+/v6+vr39/fz8/Ps7Ozg4ODW1tYJ9lYF3UnMzMzGxsbDw8O9vb2zs7Onp6ejo6OcnJyXl5cJtz2QkJCDg4NLhFp6enp0dHRvb29naGdGXUwHaxw/TEI5OTkwLzAVMxsjJyQgICAVGhYQEBAHCAcFBgUFBQQFBAUEBAYEBAQEBAMCBAIEAwMDAwMCAwQEAgMCAgMCAgICAgECAQIBAQEBAQAAAQADAAEAAAIAAACz6SWAAAAEb0lEQVR42u2XW3PqOAyAlXWWS0hPOECgMIGkQENu25w2S73rltX//1dHdoA4QHu2Dzv7Ys10pvFFnyzJkgH8jwUMwAAMwAAMwAAMwAAMwAAMwAA+BIiqVFJdL+ZlS6qrPfzXAKHpvUBU4sqWI7dZyPkvALQ02wQz35+tNm2a/D8O51O/kRClOl4gJtFi6k/n4Q6xEJ8BKkwDF2qxhmGOpUaORj1oS0jDguN26hwH+uM1Iv8QQEZGpJ51lDAAb3MiVJhMiNnRpcc8OVEt+gB2PUSMadp2rQ4oMQDoMrBouW0RCPpRvbrC7QBsm+B2A+haHlY8HRPXkhO22gle3DoD6P5ZSiVWpz5u1wIbmCJwjB3oApCitotEno3kQmarbzKJlrk7nQCa/rUyBcAZT/0RnZs+rP4WueCpBx2wGNhDf3qW2RpznEkwqff8+XTYlbu7MMq5uAaQFpfmbXCWifyO51366MCo4iUuav2TbTtDSlyDMnq4VrHaTmrCqkmOBlDhCqQFLimp1CVaO5ZF+yMUO4dZdLoV4lN+lKJ8evrBy+9khA1+rrbQnkC61RqkQlwChMhci1nMiY+ZLHKMKGy2NRa0rUMbA8z2hwNN0d/b+9+v/3DcSLfBiIva4rLAufJC2GTSCUCLmYzqivx6lBynpB/6OxxaFHyPF/v0oZbHx3y/x9p1rB+f1XGekZ/JqCbMcHbnSiaJkzTxqcSmI5nrtE/5R1a9JN/u7u6+fbu/v394zA/vHEcy7Saax2Wm06ZBeiojZ0BF+dCxYazdEoHZQGZeGMuE+n37friX6pV+OoR4xcKV8yvRALjYAEWu19yFBuDTdYSpZg0FaqgUbChudLa3rDkAAfavmA7k0SLNKLoxlG+Wvb0BmABd9ZkGwCNgub0N+FMCmASUOoCuKnwNEOzIJuu3jcAHzUXJ4RUr5aIAC62kr6U1/d2XAIUj68cS/8hOQaADPB/eOI4tyuRRK8hzGWQ3uxHkDwELHEk9g7R6en6UKUqSvOz/en+h4kUet9fnI1S4c+SV9K/vwaeAlbpoU9xndMtq2R8EpWnco7tpuQkWlN2Csqkcq6sdfRGQDBgjxizD94Lkx7MUTh2aNlFpkBW6lnSiTPGy61LxKQBDVazBC5OLLh33bFUgg22GeRy60mWdVuL+K0BejaGnqrLjfT/LaFkVskKqEt8deG5fLemRkgpvAPxPADzxtL5yFip/MmvYqUnRaVgXxlkpbgEm1IvZJcBiHbZAeu8ko7qbMvss3Y4rVK9QCMaY6rLgZzdbpkzgXo+s1QCU53JMtg+OeUBPB8vWmz4MhTg+FEAOUOkFJzw/ly7KtYgHQO1UaHSqXKTUUwWWXlS7hctaHupFcnWJaTjs123cWyTIxe1ni8BkuUradIFxEJ4qLwWu2IaBJseCIyMaR6tgGW0r1D1w0fSF9hhsnKSNieqDp6M2cf281J4toizFjeeuNibar1/dm/L1W3FhfoAYgAEYgAEYgAEYgAEYgAEYwP8I+AmpztqGvqQLVAAAAABJRU5ErkJggg==',whish:'data:image/png;base64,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'};
 const WAL=[{id:'cash',name:'Cash',note:'In hand',col:'#e0a100'},{id:'neo',name:'Neo',note:'Bank Audi',col:'var(--ink)'},{id:'whish',name:'Whish',note:'Whish Money',col:'#ff003f'}];
 const KORD={i:0,e:1,t:2};
-const isWal=id=>WAL.some(w=>w.id===id);
-const wal=id=>WAL.find(w=>w.id===id)||WAL[0];
-const walOf=t=>isWal(t.w)?t.w:'cash';
+const WOWN=/^(cash|neo|whish)\.(\d{1,2})$/;
+let WS=null;                                                      // the people's wallet set in use, null for one person; render() keeps it
+const walOn=()=>!!(S.wal||S.wals);
+// what is in use right now: the stored set, or the one a ledger with three wallets grows into once it has two people
+const walsNow=()=>{if(S.wals)return S.wals;const p=people();return S.wal&&p.length>1?{own:p,base:{cash:S.wal.cash||0,'neo.0':S.wal.neo||0,'whish.0':S.wal.whish||0}}:null};
+// the set is stored the first time something is written with it; anyone new joins at the end, so nobody's place ever changes
+function walsStore(){
+  if(!WS)return;let ch=!S.wals;if(ch)S.wals=cleanWals({own:WS.own,base:WS.base,auto:1})||{own:[...WS.own],base:{...WS.base},auto:1};   // auto: nobody typed these amounts
+  for(const n of people())if(S.wals.own.length<8&&!S.wals.own.some(x=>x.toLowerCase()===n.toLowerCase())){S.wals.own.push(n);ch=true}
+  WS=S.wals;if(ch)persist('settings');
+}
+const isWal=id=>WAL.some(w=>w.id===id)||WOWN.test(id);            // an id an entry may carry
+const walKind=id=>WAL.find(w=>w.id===String(id).split('.')[0])||WAL[0];
+const wal=walKind;
+// the wallet a stored id stands for today
+const walNorm=id=>{
+  if(!WS)return walKind(isWal(id)?id:'cash').id;
+  if(id==='neo'||id==='whish')return id+'.0';
+  const m=WOWN.exec(id||'');return m&&+m[2]<WS.own.length?id:'cash';
+};
+const walOf=t=>walNorm(t.w);
+const walOwn=id=>{const m=WOWN.exec(id);return m?+m[2]:-1};       // whose it is: a place in `own`, or -1 for the common cash
+const walMe=()=>WS&&who?WS.own.findIndex(n=>n.toLowerCase()===who.toLowerCase()):-1;
+const walList=()=>WS?[{id:'cash',k:'cash',o:-1},...WS.own.flatMap((n,i)=>WAL.map(x=>({id:x.id+'.'+i,k:x.id,o:i})))]:WAL.map(x=>({id:x.id,k:x.id,o:-1}));
+// people in the order a person meets them: this phone's own first, then the common cash, then the others
+const walOrd=ws=>{const me=walMe(),r=o=>o===me?0:o<0?1:2+o;return ws.slice().sort((a,b)=>r(a.o)-r(b.o))};
+// "You", "Common" or the person's name; and a wallet's full name: "My Neo", "Common cash", "Sam's Whish"
+const walWho=o=>o<0?'Common':o===walMe()?'You':WS.own[o];
+const walName=id=>{const k=walKind(id),kn=k.id==='cash'?'cash':k.name,o=walOwn(id);return !WS?k.name:o<0?'Common '+kn:o===walMe()?'My '+kn:WS.own[o]+"'s "+kn};
+const walCol=o=>o<0?'#8e8e93':PCOL[Math.max(0,P.indexOf(WS.own[o]))%PCOL.length];
+const walPick=(k,o,avoid)=>{const l=walOrd(walList().filter(w=>w.k===k&&w.id!==avoid));return (l.find(w=>w.o===o)||l[0]||{id:''}).id};
 // what one entry does to one wallet
-const walFx=(t,id)=>t.k==='t'?(t.w2===id?t.a:0)-(t.w===id?t.a:0):walOf(t)===id?(t.k==='i'?t.a:-t.a):0;
+const walFx=(t,id)=>t.k==='t'?(walNorm(t.w2)===id?t.a:0)-(walNorm(t.w)===id?t.a:0):walOf(t)===id?(t.k==='i'?t.a:-t.a):0;
+const walBase=id=>WS?WS.base[id]||0:S.wal&&S.wal[id]||0;
 // what a wallet holds; `skip` leaves one entry out, to show what a change to it would do
-const walBal=(id,skip)=>r2((S.wal&&S.wal[id]||0)+allTx().reduce((v,t)=>v+(t===skip?0:walFx(t,id)),0));
-const walAll=()=>r2(WAL.reduce((v,w)=>v+walBal(w.id),0));
+const walBal=(id,skip)=>r2(walBase(id)+allTx().reduce((v,t)=>v+(t===skip?0:walFx(t,id)),0));
+const walAll=()=>r2(walList().reduce((v,w)=>v+walBal(w.id),0));
 const walPct=id=>{const all=walAll(),b=walBal(id);return all>0&&b>0?Math.round(b/all*100):0};
-const walIcon=(id,cls='')=>id==='cash'?`<span class="wl cash ${cls}">${icon('cash')}</span>`:`<img class="wl ${cls}" src="${WLOGO[wal(id).id]}" alt="">`;
+// a wallet's logo; with two people, the small mark on an entry carries a ring in its owner's colour
+const walIcon=(id,cls='')=>{const k=walKind(id).id,ring=WS&&cls.includes('mk')?` style="--c:${walCol(walOwn(walNorm(id)))}"`:'';return k==='cash'?`<span class="wl cash ${cls}"${ring}>${icon('cash')}</span>`:`<img class="wl ${cls}"${ring} src="${WLOGO[k]}" alt="">`};
 const cleanWal=w=>{if(!w||typeof w!=='object')return null;const o={};for(const x of WAL){const v=Number(w[x.id]);o[x.id]=isFinite(v)&&Math.abs(v)<1e12?r2(v):0}return o};
+const cleanWals=w=>{
+  if(!w||typeof w!=='object'||!Array.isArray(w.own))return null;
+  const own=[];for(const n of w.own){const v=typeof n==='string'?n.trim().slice(0,20):'';if(v&&own.length<8&&!own.some(x=>x.toLowerCase()===v.toLowerCase()))own.push(v)}
+  if(own.length<2)return null;
+  const base={};for(const id of ['cash',...own.flatMap((n,i)=>WAL.map(x=>x.id+'.'+i))]){const v=Number(w.base&&w.base[id]);base[id]=isFinite(v)&&Math.abs(v)<1e12?r2(v):0}
+  return w.auto?{own,base,auto:1}:{own,base};
+};
 // everyone named on an entry plus this device's person, in one fixed order so each keeps a colour
 const people=()=>[...new Set([who,...allTx().map(t=>t.by)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
 // the views read entries through vis(): `only` narrows them to one person. Saving never goes through it.
@@ -1020,7 +1075,7 @@ function cleanCats(raw){
   return o;
 }
 // categories first: budgets on custom categories are only kept if those categories are known
-const loadSettings=b=>{S.currency=CUR.includes(b.currency)?b.currency:'USD';const [rc,rb]=migrateGroups(b.cats,b.budgets);S.cats=cleanCats(rc);rebuild();S.budgets=cleanBudgets(rb);const w=cleanWal(b.wal);if(w)S.wal=w;else delete S.wal};
+const loadSettings=b=>{S.currency=CUR.includes(b.currency)?b.currency:'USD';const [rc,rb]=migrateGroups(b.cats,b.budgets);S.cats=cleanCats(rc);rebuild();S.budgets=cleanBudgets(rb);const w=cleanWal(b.wal);if(w)S.wal=w;else delete S.wal;const w2=cleanWals(b.wals);if(w2)S.wals=w2;else delete S.wals};
 
 const LK='month-ledger-v1';
 function loadLocal(){try{const b=JSON.parse(localStorage.getItem(LK)||'null');if(b){loadSettings(b);S.months={};for(const m in b.months||{}){const it=clean(b.months[m]);if(Object.keys(it).length)S.months[m]=it}}}catch(e){status='mem'}}
@@ -1039,7 +1094,7 @@ function persist(key){
 }
 async function write(key){
   const ref=db.doc('data/users/'+uid+'/'+(key==='settings'?'settings':'m-'+key));
-  if(key==='settings')return ref.set({currency:S.currency,budgets:S.budgets,cats:S.cats,...(S.wal?{wal:S.wal}:{})});
+  if(key==='settings')return ref.set({currency:S.currency,budgets:S.budgets,cats:S.cats,...(S.wal?{wal:S.wal}:{}),...(S.wals?{wals:S.wals}:{})});
   const it=S.months[key];
   return it&&Object.keys(it).length?ref.set({items:it}):ref.delete();
 }
@@ -1083,8 +1138,8 @@ const addBtn=()=>`<button class="btn primary" type="button" data-act="add" ${rea
 // one entry in a list. In a wallet's own list (`ctx` is that wallet) a move reads "To Cash" or "From Neo", with its sign.
 const row=(t,ctx)=>{
   const f=typeof ctx==='string'?ctx:'';
-  if(t.k==='t'){const out=t.w===f,nm=f?(out?'To '+wal(t.w2).name:'From '+wal(t.w).name):wal(t.w).name+' → '+wal(t.w2).name;return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}"><span class="ic mv">${icon('swap')}</span><span><span class="rn">${esc(nm)}</span><span class="rs">Moved · ${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra">${esc(f?(out?money(-t.a):'+'+money(t.a)):money(t.a))}</span>${badge(t.by)}</span></button>`}
-  const c=cat(t.c);return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}">${S.wal&&!f?`<span class="ic wm" style="color:${c.col};background:${c.col}1f">${icon(c.ic)}${walIcon(walOf(t),'mk')}</span>`:chip(c)}<span><span class="rn">${esc(c.name)}${t.items?`<i class="itag">${itemCount(t.items.length)}</i>`:''}</span><span class="rs">${c.p?esc(cat(c.p).name)+' · ':''}${t.to?`<i class="tg" style="--c:${tcol(t.to)}">${t.k==='i'?'From ':'To '}${esc(t.to)}</i> `:''}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra ${t.k==='i'?'pos':'neg'}">${esc(t.k==='i'?'+'+money(t.a):money(-t.a))}</span>${badge(t.by)}</span></button>`};
+  if(t.k==='t'){const A=walNorm(t.w),B=walNorm(t.w2),out=A===f,nm=f?(out?'To '+walName(B):'From '+walName(A)):wal(A).name+' → '+wal(B).name,ow=WS&&!f?walWho(walOwn(A))+(walOwn(A)===walOwn(B)?'':' → '+walWho(walOwn(B)))+' · ':'Moved · ';return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}"><span class="ic mv">${icon('swap')}</span><span><span class="rn">${esc(nm)}</span><span class="rs">${esc(ow)}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra">${esc(f?(out?money(-t.a):'+'+money(t.a)):money(t.a))}</span>${badge(t.by)}</span></button>`}
+  const c=cat(t.c);return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}">${walOn()&&!f?`<span class="ic wm" style="color:${c.col};background:${c.col}1f">${icon(c.ic)}${walIcon(walOf(t),'mk')}</span>`:chip(c)}<span><span class="rn">${esc(c.name)}${t.items?`<i class="itag">${itemCount(t.items.length)}</i>`:''}</span><span class="rs">${c.p?esc(cat(c.p).name)+' · ':''}${t.to?`<i class="tg" style="--c:${tcol(t.to)}">${t.k==='i'?'From ':'To '}${esc(t.to)}</i> `:''}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra ${t.k==='i'?'pos':'neg'}">${esc(t.k==='i'?'+'+money(t.a):money(-t.a))}</span>${badge(t.by)}</span></button>`};
 const whoBar=()=>P.length>1?`<div class="segc pf" role="group" aria-label="Whose entries">${[['','Everyone'],...P.map(p=>[p,p])].map(([v,l])=>`<button type="button" data-act="only" data-p="${esc(v)}" aria-pressed="${only===v}">${esc(l)}</button>`).join('')}</div>`:'';
 
 function vCalendar(){
@@ -1115,7 +1170,7 @@ function dayPanel(){
 
 function txBody(){
   const ql=q.trim().toLowerCase();
-  const list=vis(items(cur)).filter(t=>{const c=cat(t.c);if(ql&&t.k==='t')return ('moved transfer '+wal(t.w).name+' '+wal(t.w2).name+' '+t.n).toLowerCase().includes(ql);return !ql||(!!S.wal&&wal(walOf(t)).name.toLowerCase().includes(ql))||c.name.toLowerCase().includes(ql)||(c.p&&cat(c.p).name.toLowerCase().includes(ql))||t.n.toLowerCase().includes(ql)||(t.to||'').toLowerCase().includes(ql)||(t.items||[]).some(x=>x[0].toLowerCase().includes(ql))}).sort((a,b)=>b.d.localeCompare(a.d)||b.a-a.a);
+  const list=vis(items(cur)).filter(t=>{const c=cat(t.c);if(ql&&t.k==='t')return ('moved transfer '+walName(walNorm(t.w))+' '+walName(walNorm(t.w2))+' '+t.n).toLowerCase().includes(ql);return !ql||(walOn()&&walName(walOf(t)).toLowerCase().includes(ql))||c.name.toLowerCase().includes(ql)||(c.p&&cat(c.p).name.toLowerCase().includes(ql))||t.n.toLowerCase().includes(ql)||(t.to||'').toLowerCase().includes(ql)||(t.items||[]).some(x=>x[0].toLowerCase().includes(ql))}).sort((a,b)=>b.d.localeCompare(a.d)||b.a-a.a);
   if(!list.length)return `<p class="mute" style="padding:8px 4px">${ql?'No entries match "'+esc(q.trim())+'" in this month.':'Nothing '+(only?'from '+esc(only):'logged')+' in '+esc(monthName(cur))+' yet.'}</p>`;
   let out='',last='';
   for(const t of list){
@@ -1221,7 +1276,7 @@ function vSettings(){
   <div class="setw">
    <div class="gl">
     <div class="srow">${sic('person','#5856d6')}<span>Using as<span class="mute small" style="display:block">This name goes on the entries added here.</span></span><button class="btn" type="button" data-act="who">${who?esc(who):'Set name'}</button></div>
-    <div class="srow">${sic('bank','#e0a100')}<span>Wallets<span class="mute small" style="display:block">${S.wal?esc(money(walAll()))+' in cash, Neo and Whish.':'Track what is in cash, in Neo and in Whish.'}</span></span><button class="btn" type="button" data-act="wallets" ${readOnly&&!S.wal?'disabled':''}>${S.wal?'Open':'Set up'}</button></div>
+    <div class="srow">${sic('bank','#e0a100')}<span>Wallets<span class="mute small" style="display:block">${walOn()?esc(money(walAll()))+' in cash, Neo and Whish.':'Track what is in cash, in Neo and in Whish.'}</span></span><button class="btn" type="button" data-act="wallets" ${readOnly&&!walOn()?'disabled':''}>${walOn()?'Open':'Set up'}</button></div>
     <div class="srow">${sic('coins','#0b9b70')}<label for="cur">Currency</label><select id="cur" ${readOnly?'disabled':''}>${opts}</select></div>
     <div class="srow">${sic('sparkle','#5f3dc4')}<span>Appearance</span><div class="segc">${[['system','Auto'],['light','Light'],['dark','Dark']].map(([t,l])=>`<button type="button" data-act="theme" data-t="${t}" aria-pressed="${theme===t}">${l}</button>`).join('')}</div></div>
     <div class="srow">${sic('folder','#1098ad')}<span>Storage</span><span class="mute">${esc(STATUS[status])}</span></div>
@@ -1232,7 +1287,7 @@ function vSettings(){
     <div class="srow">${sic('wallet','#ff9f0a')}<span>Import<span class="mute small" style="display:block">Paste text copied from another copy of Month Ledger.</span></span><button class="btn" type="button" data-act="import" ${readOnly?'disabled':''}>Paste</button></div>
    </div>
    <div class="gl">
-    <div class="srow">${sic('receipt','#d9302c')}<span>Erase all transactions<span class="mute small" style="display:block">Budgets, categories and currency stay.${S.wal?' Wallets keep their amounts.':''}</span></span>${eraseArmed?`<span class="hc"><button class="btn danger" type="button" data-act="erase-yes">Erase transactions</button><button class="btn" type="button" data-act="erase-no">Keep</button></span>`:`<button class="btn danger" type="button" data-act="erase" ${readOnly?'disabled':''}>Erase...</button>`}</div>
+    <div class="srow">${sic('receipt','#d9302c')}<span>Erase all transactions<span class="mute small" style="display:block">Budgets, categories and currency stay.${walOn()?' Wallets keep their amounts.':''}</span></span>${eraseArmed?`<span class="hc"><button class="btn danger" type="button" data-act="erase-yes">Erase transactions</button><button class="btn" type="button" data-act="erase-no">Keep</button></span>`:`<button class="btn danger" type="button" data-act="erase" ${readOnly?'disabled':''}>Erase...</button>`}</div>
    </div>
    <div class="catcard">
     <div class="ghr"><h2>Categories</h2><button class="btn" type="button" data-act="newcat" ${readOnly?'disabled':''}>${icon('plus')}New category</button></div>
@@ -1399,11 +1454,12 @@ function gone(t,d){
     const r=[...document.querySelectorAll('#v-'+view+' .row[data-id]')].find(x=>x.dataset.id===t.id),c=view==='calendar'&&t.k!=='t'?$('#v-calendar .cell[data-day="'+t.d+'"]'):null;
     if(r&&fxSeen(r)){fxNext={spark:fxRect(r.querySelector('.ra'))};await fxCollapse(r)}else if(c&&fxSeen(c))fxNext={spark:fxRect(c)};
     render();
-    toast({ic:'x',col:'var(--red)',title:'Deleted',text:(t.k==='t'?wal(t.w).name+' → '+wal(t.w2).name:cat(t.c).name)+' · '+money(t.a),undo});
+    toast({ic:'x',col:'var(--red)',title:'Deleted',text:(t.k==='t'?walName(walNorm(t.w))+' → '+walName(walNorm(t.w2)):cat(t.c).name)+' · '+money(t.a),undo});
   });
 }
 function render(){
   P=people();if(only&&!P.includes(only))only='';
+  WS=walsNow();
   document.querySelectorAll('.nv').forEach(n=>n.classList.toggle('on',n.dataset.v===view));moveLens();
   for(const v of VIEWS)$('#v-'+v).hidden=v!==view;
   $('#v-'+view).innerHTML={calendar:vCalendar,transactions:vTransactions,charts:vCharts,budgets:vBudgets,settings:vSettings}[view]();
@@ -1426,7 +1482,7 @@ function chips(k,selId){
 // the steps of the form: amount, category, then the sub-category and the debt person only where they apply, then the rest
 let fStep='amount';
 const fPick=()=>$('#txf input[name=c]:checked');
-const fSteps=()=>{const p=fPick(),m=p?top(cat(p.value)):null;return ['amount','cat',...(m&&subsOf(m.id).length?['sub']:[]),...(m&&isDebt(m.id)?['who']:[]),...(S.wal?['wal']:[]),'more']};
+const fSteps=()=>{const p=fPick(),m=p?top(cat(p.value)):null;return ['amount','cat',...(m&&subsOf(m.id).length?['sub']:[]),...(m&&isDebt(m.id)?['who']:[]),...(walOn()?['wal']:[]),'more']};
 function goStep(want){
   const f=$('#txf'),st=fSteps(),i=Math.max(0,st.indexOf(want)),p=fPick(),c=p?cat(p.value):null,m=c?top(c):null,k=f.elements.k.value,a=parseAmt($('#f-a').value);
   const pi=st.indexOf(fStep);
@@ -1439,14 +1495,15 @@ function goStep(want){
   $('#f-prog').innerHTML=st.map((_,x)=>`<i${x<=i?' class="on"':''}></i>`).join('');
   // from the second step on, one line recalls what is already chosen; each half of it goes back to its step
   $('#f-sum').hidden=i===0;
-  $('#f-sum').innerHTML=`<button type="button" data-act="step" data-s="cat">${c?chip(c):''}<span>${c?esc(c.name):k==='i'?'Income':'Expense'}${m&&isDebt(m.id)&&$('#f-to').value.trim()?` <i class="tg" style="--c:${tcol($('#f-to').value.trim())}">${k==='i'?'From ':'To '}${esc($('#f-to').value.trim())}</i>`:''}</span></button>${S.wal&&fW()?`<button type="button" data-act="step" data-s="wal" aria-label="Wallet: ${wal(fW().value).name}">${walIcon(fW().value)}</button>`:''}<button type="button" data-act="step" data-s="amount" class="${k==='i'?'pos':'neg'}">${a>0?esc(k==='i'?'+'+money(a):money(-a)):''}</button>`;
+  $('#f-sum').innerHTML=`<button type="button" data-act="step" data-s="cat">${c?chip(c):''}<span>${c?esc(c.name):k==='i'?'Income':'Expense'}${m&&isDebt(m.id)&&$('#f-to').value.trim()?` <i class="tg" style="--c:${tcol($('#f-to').value.trim())}">${k==='i'?'From ':'To '}${esc($('#f-to').value.trim())}</i>`:''}</span></button>${walOn()&&fW()?`<button type="button" data-act="step" data-s="wal" aria-label="Wallet: ${esc(walName(fW().value))}">${walIcon(fW().value)}</button>`:''}<button type="button" data-act="step" data-s="amount" class="${k==='i'?'pos':'neg'}">${a>0?esc(k==='i'?'+'+money(a):money(-a)):''}</button>`;
   $('#f-qc').textContent=k==='i'?'Where did it come from?':'What was it for?';
   $('#f-qs').textContent=m?'Which one inside '+m.name+'?':'';
   $('#f-qw').textContent=k==='i'?'Who is it from?':'Who is it to?';
-  $('#f-qp').textContent=k==='i'?'Which wallet did it go into?':'Which wallet paid?';if(fStep==='wal')walRows();
+  if(fStep==='wal')walRows();
+  $('#f-qp').textContent=WS&&fWk?'Whose '+(fWk==='cash'?'cash':wal(fWk).name)+'?':k==='i'?'Which wallet did it go into?':'Which wallet paid?';
   const nx=$('#f-next');
   nx.textContent=fStep==='more'?'Save':fStep==='who'&&!$('#f-to').value.trim()?'Skip':'Next';
-  nx.hidden=((fStep==='cat'||fStep==='sub')&&!p)||(fStep==='wal'&&!fW());      // nothing chosen yet: tapping a category is the way on
+  nx.hidden=((fStep==='cat'||fStep==='sub')&&!p)||(fStep==='wal'&&(!fW()||(!!WS&&!fWk)));      // nothing chosen yet: tapping a category is the way on
   nx.disabled=fStep==='amount'&&!(a>0);
   $('#f-ok').hidden=!editing;$('#f-err').hidden=true;
   if(fStep==='amount')try{$('#f-a').focus({preventScroll:true})}catch(e){}
@@ -1535,7 +1592,7 @@ function openTx(id){
   $('#f-d').value=t?t.d:sel;
   $('#f-n').value=t?t.n:'';$('#f-to').value=t?t.to||'':'';
   fItems=t&&t.items?t.items.map(x=>[...x]):[];fIcur=t&&t.icur||'';itemsLabel();
-  chips(f.elements.k.value,t?t.c:null);walRows(t&&S.wal?walOf(t):'');
+  chips(f.elements.k.value,t?t.c:null);walRows(t&&walOn()?walOf(t):'');
   // with two or more people the form says whose entry it is; a new one starts as this device's person
   const bs=t?t.by||'':who;$('#f-byr').hidden=P.length<2;
   $('#f-by').innerHTML=P.length<2?'':P.map(p=>`<label><input type="radio" name="by" value="${esc(p)}"${p===bs?' checked':''}><span>${esc(p)}</span></label>`).join('');
@@ -1556,7 +1613,7 @@ $('#txf').addEventListener('submit',e=>{
   const f=e.target,k=f.elements.k.value,a=parseAmt($('#f-a').value),d=$('#f-d').value,picked=f.querySelector('input[name=c]:checked');
   if(!(a>0)){goStep('amount');return fail($('#f-err'),'Enter an amount above zero.')}
   if(!picked){goStep('cat');return fail($('#f-err'),'Pick a category.')}
-  const wr=fW();if(S.wal&&!wr){goStep('wal');return fail($('#f-err'),'Pick a wallet.')}
+  const wr=fW();if(walOn()&&!wr){goStep('wal');return fail($('#f-err'),'Pick a wallet.')}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){goStep('more');return fail($('#f-err'),'Pick a date.')}
   const t={id:editing?editing.id:newId(),k,a,c:picked.value,d,n:$('#f-n').value.trim().slice(0,120)};
   const br=f.querySelector('input[name=by]:checked'),by=br?br.value:f.querySelector('input[name=by]')?'':(editing?editing.by:who)||'';
@@ -1564,7 +1621,7 @@ $('#txf').addEventListener('submit',e=>{
   // the name is kept only while the entry is in a Debts category; a spelling already used wins, so one person stays one name
   const tv=$('#f-tor').hidden?'':$('#f-to').value.trim().replace(/\s+/g,' ').slice(0,30),to=debtNames().find(v=>v.toLowerCase()===tv.toLowerCase())||tv;
   if(to)t.to=to;
-  if(S.wal)t.w=wr.value;else if(editing&&isWal(editing.w))t.w=editing.w;
+  if(walOn()){walsStore();t.w=wr.value}else if(editing&&isWal(editing.w))t.w=editing.w;
   const its=itemsFit(t,cleanItems(fItems));
   if(its.length){t.items=its;if(fIcur)t.icur=fIcur}
   if(editing&&ymOf(editing.d)!==ymOf(d)){removeTx(editing);persist(ymOf(editing.d))}
@@ -1586,23 +1643,36 @@ $('#bf').addEventListener('submit',e=>{
 });
 $('#b-del').addEventListener('click',()=>{delete S.budgets[bCat];persist('settings');shut($('#bd'));render();toast({ic:'x',col:'var(--mute)',title:'Budget removed',text:cat(bCat).name})});
 // ----- wallets: the stacked cards, typing the amounts, and moving money between two wallets -----
-// wlS: which screen of the sheet. wlOpen: the card that shows its entries. wlM: the move being made or edited.
-// wlRow: the sheet was opened from a move in a list, so finishing closes it instead of going back to the cards.
-let wlS='cards',wlOpen='',wlM=null,wlMsg='',wlDel=false,wlRow=false;
+// wlS: which screen of the sheet. wlOpen: the card that is open. wlSub: with two people, the wallet inside that card
+// whose entries show. wlM: the move being made or edited. wlRow: the sheet was opened from a move in a list, so
+// finishing closes it instead of going back to the cards.
+let wlS='cards',wlOpen='',wlSub='',wlM=null,wlMsg='',wlDel=false,wlRow=false;
 const walKeys=()=>['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(x=>`<button type="button" data-act="wkey" data-k="${x}" aria-label="${x==='⌫'?'Delete':x}">${x}</button>`).join('');
+const moneyS=v=>money(v).replace(/[.,]00(?=\D*$)/,'');           // an amount without empty cents, for the small labels inside a card
+const walLast=id=>{
+  const l=allTx().filter(t=>t.k==='t'?walNorm(t.w)===id||walNorm(t.w2)===id:walOf(t)===id).sort((x,y)=>y.d.localeCompare(x.d)||String(y.id).localeCompare(String(x.id)));
+  return l.length?`<div class="gl rows wlr">${l.slice(0,6).map(t=>row(t,id)).join('')}</div>${l.length>6?`<p class="foot">And ${l.length-6} more. The List tab has every entry.</p>`:''}`:`<p class="foot">Nothing on this wallet yet.</p>`;
+};
 function drawWal(){
-  const b=$('#wl-body'),back=wlS!=='cards'&&!wlRow&&!!S.wal;
+  const b=$('#wl-body'),back=wlS!=='cards'&&!wlRow&&walOn();
   if(drawWal.at!==wlS){drawWal.at=wlS;$('#wld').scrollTop=0}        // another screen of the sheet starts at its top
   $('#wl-ix').hidden=back;$('#wl-ib').hidden=!back;$('#wl-ok').hidden=wlS!=='set';$('#wl-err').hidden=true;
-  $('#wlh').textContent=wlS==='move'?(wlM.id?'Edit the move':'Move money'):wlS==='set'?(S.wal?'Set the amounts':'Your wallets'):'Wallets';
+  $('#wlh').textContent=wlS==='move'?(wlM.id?'Edit the move':'Move money'):wlS==='set'?(walOn()?'Set the amounts':'Your wallets'):'Wallets';
   if(wlS==='set'){
+    // a ledger with two people starts with all seven wallets, even before anything is stored
+    if(!walOn()&&!WS&&people().length>1)WS={own:people(),base:{}};
     // an amount left as it was shown is not touched, so a wallet below zero is never rounded up by accident
-    b.innerHTML=`<p class="foot xhelp">${S.wal?'Type what each wallet holds right now. Your entries stay as they are.':'Type what each wallet holds right now. From then on every entry moves its wallet by itself. The entries saved so far count as cash.'}</p><div class="gl">${WAL.map(w=>{const v=S.wal?String(walBal(w.id)):'';return `<label class="fr">${walIcon(w.id,'m')}<span>${w.name}</span><input class="amt wla" data-w="${w.id}" data-v="${v}" value="${v}" inputmode="decimal" maxlength="13" autocomplete="off" placeholder="0.00" aria-label="${w.name}, amount"></label>`}).join('')}</div>`;
+    const line=w=>{const v=walOn()?String(walBal(w.id)):'',nm=walName(w.id);return `<label class="fr">${walIcon(w.id,'m')}<span>${esc(nm)}</span><input class="amt wla" data-w="${w.id}" data-v="${v}" value="${v}" inputmode="decimal" maxlength="13" autocomplete="off" placeholder="0.00" aria-label="${esc(nm)}, amount"></label>`};
+    b.innerHTML=`<p class="foot xhelp">${walOn()?'Type what each wallet holds right now. Your entries stay as they are.':'Type what each wallet holds right now. From then on every entry moves its wallet by itself. The entries saved so far count as '+(WS?'the common cash.':'cash.')}</p>`
+      +(WS?WAL.map(x=>`<div class="gl">${walOrd(walList().filter(w=>w.k===x.id)).map(line).join('')}</div>`).join(''):`<div class="gl">${walList().map(line).join('')}</div>`);
     return;
   }
   if(wlS==='move'){
-    const m=wlM,chipR=(n,w,on)=>`<label style="--c:${w.col}"><input type="radio" name="${n}" value="${w.id}"${w.id===on?' checked':''}><span>${walIcon(w.id)}${w.name}</span></label>`;
-    b.innerHTML=`<div class="gl wmv"><div class="mrow"><span class="lbl">From</span><div class="chips" role="radiogroup" aria-label="From">${WAL.map(w=>chipR('mf',w,m.f)).join('')}</div></div><div class="mrow"><span class="lbl">To<button type="button" class="swp" data-act="walswap">${icon('swap')}Swap</button></span><div class="chips" role="radiogroup" aria-label="To">${WAL.filter(w=>w.id!==m.f).map(w=>chipR('mt',w,m.t)).join('')}</div></div></div>
+    const m=wlM,chipR=(n,v,lab,col,on,ic='')=>`<label style="--c:${col}"><input type="radio" name="${n}" value="${v}"${on?' checked':''}><span>${ic}${esc(lab)}</span></label>`;
+    // one person picks among three wallets; two people pick the kind, then whose
+    const side=(n,sel,other,lab)=>WS?`<div class="chips" role="radiogroup" aria-label="${lab}, which kind">${WAL.map(x=>chipR(n+'k',x.id,x.name,x.col,walKind(sel).id===x.id,walIcon(x.id))).join('')}</div><div class="chips cwho" role="radiogroup" aria-label="${lab}, whose">${walOrd(walList().filter(w=>w.k===walKind(sel).id&&w.id!==other)).map(w=>chipR(n,w.id,walWho(w.o),walCol(w.o),w.id===sel)).join('')}</div>`
+      :`<div class="chips" role="radiogroup" aria-label="${lab}">${WAL.filter(w=>w.id!==other).map(w=>chipR(n,w.id,w.name,w.col,w.id===sel,walIcon(w.id))).join('')}</div>`;
+    b.innerHTML=`<div class="gl wmv"><div class="mrow"><span class="lbl">From</span>${side('mf',m.f,'','From')}</div><div class="mrow"><span class="lbl">To<button type="button" class="swp" data-act="walswap">${icon('swap')}Swap</button></span>${side('mt',m.t,m.f,'To')}</div></div>
       <label class="amtf wlamt"><span class="sr">Amount</span><input id="wl-a" class="amt" inputmode="none" maxlength="13" autocomplete="off" placeholder="0.00" value="${esc(m.a)}"><span class="cur">${esc(S.currency)}</span></label>
       <p class="foot wlfx" id="wl-fx"></p>
       <div class="kp">${walKeys()}</div>
@@ -1610,59 +1680,69 @@ function drawWal(){
       <button type="button" class="wgo" id="wl-go" data-act="waldo"></button>${m.id?`<button type="button" class="drow" data-act="waldel">${wlDel?'Tap again to delete':'Delete'}</button>`:''}`;
     walFxLine();return;
   }
-  const card=w=>{
-    const on=wlOpen===w.id,list=on?allTx().filter(t=>t.k==='t'?t.w===w.id||t.w2===w.id:walOf(t)===w.id).sort((x,y)=>y.d.localeCompare(x.d)||String(y.id).localeCompare(String(x.id))):[];
-    return `<button type="button" class="bc ${w.id}" data-act="walcard" data-w="${w.id}" aria-expanded="${on}">${walIcon(w.id,'m')}<span><b>${w.name}</b><small>${w.note}</small></span><span class="bca"><b${fxAttr('wal|'+w.id,walBal(w.id))}>${esc(money(walBal(w.id)))}</b><small>${walPct(w.id)}% of the total</small></span></button>`
-      +(on?(list.length?`<div class="gl rows wlr">${list.slice(0,6).map(t=>row(t,w.id)).join('')}</div>${list.length>6?`<p class="foot">And ${list.length-6} more. The List tab has every entry.</p>`:''}`:`<p class="foot">Nothing on this wallet yet.</p>`):'');
-  };
-  const open=WAL.find(w=>w.id===wlOpen),rest=WAL.filter(w=>w!==open);
-  b.innerHTML=`<div class="wtot"><span>In your wallets</span><b${fxAttr('wal|all',walAll())}>${esc(money(walAll()))}</b></div><div class="wstk">${open?card(open):''}${rest.map(card).join('')}</div>${wlMsg?`<p class="wlmsg" role="status">${esc(wlMsg)}</p>`:''}<button type="button" class="wgo" data-act="walmove" ${readOnly?'disabled':''}>Move money</button><button type="button" class="drow tint" data-act="walset" ${readOnly?'disabled':''}>Set the amounts</button>`;
+  // one person: a card per wallet, opening to its entries
+  const card=w=>{const on=wlOpen===w.id;
+    return `<button type="button" class="bc ${w.id}" data-act="walcard" data-w="${w.id}" aria-expanded="${on}">${walIcon(w.id,'m')}<span><b>${w.name}</b><small>${w.note}</small></span><span class="bca"><b${fxAttr('wal|'+w.id,walBal(w.id))}>${esc(money(walBal(w.id)))}</b><small>${walPct(w.id)}% of the total</small></span></button>`+(on?walLast(w.id):'')};
+  // two people: still a card per kind. It shows how its total splits, opens to its wallets, and a wallet opens to its entries
+  const kcard=x=>{const ws=walOrd(walList().filter(w=>w.k===x.id)),v=r2(ws.reduce((a,w)=>a+walBal(w.id),0)),all=walAll(),on=wlOpen===x.id;
+    return `<button type="button" class="bc split ${x.id}" data-act="walcard" data-w="${x.id}" aria-expanded="${on}">${walIcon(x.id,'m')}<span><b>${x.name}</b><small>${ws.length} wallets</small></span><span class="bca"><b${fxAttr('walk|'+x.id,v)}>${esc(money(v))}</b><small>${all>0&&v>0?Math.round(v/all*100):0}% of the total</small></span><span class="spl">${ws.map(w=>`<i>${esc(walWho(w.o))} ${esc(moneyS(walBal(w.id)))}</i>`).join('')}</span></button>`
+      +(on?`<div class="wsub">${ws.map(w=>`<div class="gl"><button type="button" class="wr" data-act="walsub" data-w="${w.id}" aria-expanded="${wlSub===w.id}">${walIcon(w.id,'l')}<span class="wrn"><b>${esc(walName(w.id))}</b><small>${walPct(w.id)}% of the total</small></span><span class="wra"${fxAttr('wal|'+w.id,walBal(w.id))}>${esc(money(walBal(w.id)))}</span></button></div>${wlSub===w.id?walLast(w.id):''}`).join('')}</div>`:'')};
+  const open=WAL.find(w=>w.id===wlOpen),rest=WAL.filter(w=>w!==open),draw=WS?kcard:card;
+  b.innerHTML=`<div class="wtot"><span>In your wallets</span><b${fxAttr('wal|all',walAll())}>${esc(money(walAll()))}</b></div><div class="wstk">${open?draw(open):''}${rest.map(draw).join('')}</div>${wlMsg?`<p class="wlmsg" role="status">${esc(wlMsg)}</p>`:''}<button type="button" class="wgo" data-act="walmove" ${readOnly?'disabled':''}>Move money</button><button type="button" class="drow tint" data-act="walset" ${readOnly?'disabled':''}>Set the amounts</button>`;
   fxScan(b).forEach(fxRoll);                                   // the cards roll to their new amounts after a move
 }
 // under the amount of a move: what both wallets end at
 function walFxLine(){
-  const m=wlM,a=parseAmt($('#wl-a').value)||0,old=m.id?findTx(m.id):null,A=wal(m.f),B=wal(m.t);
-  $('#wl-fx').textContent=a>0?`${A.name} goes to ${money(r2(walBal(m.f,old)-a))}, ${B.name} to ${money(r2(walBal(m.t,old)+a))}.`:`${A.name} has ${money(walBal(m.f))}, ${B.name} has ${money(walBal(m.t))}.`;
+  const m=wlM,a=parseAmt($('#wl-a').value)||0,old=m.id?findTx(m.id):null,A=walName(m.f),B=walName(m.t);
+  $('#wl-fx').textContent=!m.f||!m.t?'Pick the two wallets.':a>0?`${A} goes to ${money(r2(walBal(m.f,old)-a))}, ${B} to ${money(r2(walBal(m.t,old)+a))}.`:`${A} has ${money(walBal(m.f))}, ${B} has ${money(walBal(m.t))}.`;
   const go=$('#wl-go');go.textContent=m.id?'Save':a>0?'Move '+money(a):'Move';go.disabled=!(a>0)||readOnly;
 }
 function openWal(t){
-  if(readOnly&&(!S.wal||t))return;
-  wlRow=!!t;wlDel=false;wlMsg='';if(!t)wlOpen='';
-  if(t){wlS='move';wlM={id:t.id,a:String(t.a),f:t.w,t:t.w2,d:t.d}}else{wlS=S.wal?'cards':'set';wlM=null}
+  if(readOnly&&(!walOn()||t))return;
+  wlRow=!!t;wlDel=false;wlMsg='';if(!t){wlOpen='';wlSub=''}
+  if(t){wlS='move';wlM={id:t.id,a:String(t.a),f:walNorm(t.w),t:walNorm(t.w2),d:t.d}}else{wlS=walOn()?'cards':'set';wlM=null}
   drawWal();pop($('#wld'));
 }
 const walKeep=()=>{if(wlM&&$('#wl-a')){wlM.a=$('#wl-a').value;wlM.d=$('#wl-d').value}};
 const walDone=()=>{wlM=null;wlDel=false;if(wlRow)shut($('#wld'));else wlS='cards';render()};
 // typing the amounts: the wallet's starting number becomes the typed amount minus what its entries add up to
 function walSetSave(){
-  const base={};
+  const on=walOn(),base={};
   for(const inp of document.querySelectorAll('#wl-body .wla')){
-    const id=inp.dataset.w,cur=S.wal?S.wal[id]||0:0,txt=inp.value.trim();
-    if(S.wal&&txt===inp.dataset.v){base[id]=cur;continue}
+    const id=inp.dataset.w,cur=on?walBase(id):0,txt=inp.value.trim();
+    if(on&&txt===inp.dataset.v){base[id]=cur;continue}
     const v=txt?parseAmt(txt):0;
-    if(!(v>=0))return fail($('#wl-err'),'Type an amount for '+wal(id).name+', or leave it empty for zero.');
+    if(!(v>=0))return fail($('#wl-err'),'Type an amount for '+walName(id)+', or leave it empty for zero.');
     base[id]=r2(v-(walBal(id)-cur));
   }
-  S.wal=base;persist('settings');wlS='cards';wlMsg='';render();
+  if(WS){walsStore();S.wals.base={...S.wals.base,...base};delete S.wals.auto;WS=S.wals}else S.wal=base;
+  persist('settings');wlS='cards';wlMsg='';render();
 }
 function walMoveSave(){
   const m=wlM,a=parseAmt($('#wl-a').value),d=$('#wl-d').value,old=m.id?findTx(m.id):null;
   if(!(a>0))return fail($('#wl-err'),'Enter an amount above zero.');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return fail($('#wl-err'),'Pick a date.');
   if(!isWal(m.f)||!isWal(m.t)||m.f===m.t)return fail($('#wl-err'),'Pick two different wallets.');
+  walsStore();
   const t={id:old?old.id:newId(),k:'t',a,c:'',d,n:old?old.n:'',w:m.f,w2:m.t},by=old?old.by:who;
   if(by)t.by=by;
   if(old&&ymOf(old.d)!==ymOf(d)){removeTx(old);persist(ymOf(old.d))}
   const mo=ymOf(d);(S.months[mo]||(S.months[mo]={}))[t.id]=t;persist(mo);
-  wlMsg=`Moved ${money(a)} from ${wal(m.f).name} to ${wal(m.t).name}`;walDone();
-  if(wlRow)toast({ic:'swap',col:'var(--mute)',title:(old?'Updated ':'Moved ')+money(a),text:wal(m.f).name+' \u2192 '+wal(m.t).name});
+  wlMsg=`Moved ${money(a)} from ${walName(m.f)} to ${walName(m.t)}`;walDone();
+  if(wlRow)toast({ic:'swap',col:'var(--mute)',title:(old?'Updated ':'Moved ')+money(a),text:walName(m.f)+' → '+walName(m.t)});
 }
 $('#wlf').addEventListener('submit',e=>{e.preventDefault();if(readOnly)return;if(wlS==='set')walSetSave();else if(wlS==='move')walMoveSave()});
 // the wallet step of the entry form: what each wallet holds now, and what it would hold once this entry is saved
 const fW=()=>$('#txf input[name=w]:checked');
+let fWk='';                                                       // with two people: the kind picked in the wallet step, before whose
 function walRows(init){
-  const f=$('#txf'),k=f.elements.k.value,a=parseAmt($('#f-a').value)||0,on=init!==undefined?init:(fW()||{}).value;
-  $('#f-w').innerHTML=WAL.map(w=>{const aft=r2(walBal(w.id,editing)+(k==='i'?a:-a));return `<label class="wr"><input type="radio" name="w" value="${w.id}"${w.id===on?' checked':''}>${walIcon(w.id,'l')}<span class="wrn"><b>${w.name}</b><small>Has ${esc(money(walBal(w.id)))}</small></span><span class="wra${aft<0?' neg':''}">${esc(money(aft))}<small>after</small></span></label>`}).join('');
+  const f=$('#txf'),k=f.elements.k.value,a=parseAmt($('#f-a').value)||0,on=init!==undefined?init:(fW()||{}).value||'';
+  if(init!==undefined)fWk=init&&WS?walKind(init).id:'';
+  const line=(w,name)=>{const aft=r2(walBal(w.id,editing)+(k==='i'?a:-a));return `<label class="wr"><input type="radio" name="w" value="${w.id}"${w.id===on?' checked':''}>${walIcon(w.id,'l')}<span class="wrn"><b>${esc(name)}</b><small>Has ${esc(money(walBal(w.id)))}</small></span><span class="wra${aft<0?' neg':''}">${esc(money(aft))}<small>after</small></span></label>`};
+  if(!WS){$('#f-w').innerHTML=walList().map(w=>line(w,wal(w.id).name)).join('');return}
+  // two people: first the kind (a wallet already chosen stays chosen underneath), then whose
+  $('#f-w').innerHTML=fWk?walOrd(walList().filter(w=>w.k===fWk)).map(w=>line(w,w.o<0?'Common':w.o===walMe()?'Yours':WS.own[w.o]+"'s")).join('')
+    :WAL.map(x=>`<button type="button" class="wr" data-act="walkind" data-k="${x.id}">${walIcon(x.id,'l')}<span class="wrn"><b>${x.name}</b><small>${esc(walOrd(walList().filter(w=>w.k===x.id)).map(w=>walWho(w.o)).join(', '))}</small></span><span class="wra">${icon('chevR')}</span></button>`).join('')+(on?`<input type="radio" name="w" value="${esc(on)}" checked hidden>`:'');
 }
 // release notes: this version in full, each earlier one folded until tapped
 function openNotes(){
@@ -1713,7 +1793,7 @@ function openX(m){
   xMode=m;xArmed=null;const t=$('#x-t'),go=$('#x-go');
   $('#xdh').textContent=m==='export'?'Export':'Import';$('#x-err').hidden=true;
   if(m==='export'){
-    t.readOnly=true;t.value=JSON.stringify({app:'month-ledger',v:1,currency:S.currency,budgets:S.budgets,cats:S.cats,...(S.wal?{wal:S.wal}:{}),months:S.months});
+    t.readOnly=true;t.value=JSON.stringify({app:'month-ledger',v:1,currency:S.currency,budgets:S.budgets,cats:S.cats,...(S.wal?{wal:S.wal}:{}),...(S.wals?{wals:S.wals}:{}),months:S.months});
     $('#x-help').textContent='Copy this text, then open the other copy or the iPhone app and use Settings > Import.';
     go.className='drow tint';go.textContent='Copy';
   }else{
@@ -1793,9 +1873,9 @@ function addSample(){
 // erases transactions only; budgets, categories and currency are kept
 function eraseTx(){
   const keys=Object.keys(S.months),gonen=allTx().length;
-  if(S.wal){const keep={};for(const w of WAL)keep[w.id]=walBal(w.id);S.wal=keep}      // the entries go, what each wallet holds stays
+  if(walOn()){walsStore();const keep={};for(const w of walList())keep[w.id]=walBal(w.id);if(WS){S.wals.base=keep;delete S.wals.auto;WS=S.wals}else S.wal=keep}      // the entries go, what each wallet holds stays
   S.months={};eraseArmed=false;
-  if(mode==='db'){keys.forEach(persist);if(S.wal)persist('settings')}else saveLocal();
+  if(mode==='db'){keys.forEach(persist);if(walOn())persist('settings')}else saveLocal();
   render();toast({ic:'x',col:'var(--red)',title:'Erased',text:gonen+' entr'+(gonen===1?'y':'ies')});
 }
 
@@ -1810,10 +1890,12 @@ document.addEventListener('click',e=>{
   else if(a==='add')openTx(null);
   else if(a==='tx'){const t=findTx(b.dataset.id);if(!t)return;if(t.k==='t')openWal(t);else openTx(t.id)}      // a row whose entry is already gone does nothing
   else if(a==='wallets')openWal();
-  else if(a==='walback'){if(wlS!=='cards'&&!wlRow&&S.wal){wlS='cards';wlM=null;wlDel=false;drawWal()}else shut(b.closest('dialog'))}
-  else if(a==='walcard'){wlOpen=wlOpen===b.dataset.w?'':b.dataset.w;wlMsg='';drawWal()}
+  else if(a==='walback'){if(wlS!=='cards'&&!wlRow&&walOn()){wlS='cards';wlM=null;wlDel=false;drawWal()}else{shut(b.closest('dialog'));WS=walsNow()}}
+  else if(a==='walsub'){wlSub=wlSub===b.dataset.w?'':b.dataset.w;drawWal()}
+  else if(a==='walkind'){fWk=b.dataset.k;goStep('wal')}
+  else if(a==='walcard'){wlOpen=wlOpen===b.dataset.w?'':b.dataset.w;wlSub='';wlMsg='';drawWal()}
   else if(a==='walset'){wlS='set';drawWal()}
-  else if(a==='walmove'){const f=wlOpen||'neo';wlS='move';wlDel=false;wlMsg='';wlM={id:null,a:'',f,t:f==='cash'?'whish':'cash',d:dkey(new Date())};drawWal()}
+  else if(a==='walmove'){const k=wlOpen||'neo',f=WS?walPick(k,walMe(),''):k,t=WS?(f==='cash'?walPick('cash',walMe(),f):'cash'):f==='cash'?'whish':'cash';wlS='move';wlDel=false;wlMsg='';wlM={id:null,a:'',f,t,d:dkey(new Date())};drawWal()}
   else if(a==='walswap'){walKeep();[wlM.f,wlM.t]=[wlM.t,wlM.f];drawWal()}
   else if(a==='wkey'){const el=$('#wl-a'),x=b.dataset.k;let v=el.value;if(x==='⌫')v=v.slice(0,-1);else if(x==='.'){if(!v.includes('.'))v=(v||'0')+'.'}else v=(v==='0'?'':v)+x;el.value=numOnly(v).slice(0,13);walFxLine();fxRip(b)}
   else if(a==='waldo')walMoveSave();
@@ -1839,7 +1921,7 @@ document.addEventListener('click',e=>{
   else if(a==='who')openWho();
   else if(a==='whopick')$('#w-n').value=b.dataset.p;
   else if(a==='topick'){$('#f-to').value=b.dataset.p;stepBy(1)}
-  else if(a==='txback'){const st=fSteps(),i=st.indexOf(fStep);if(i>0)goStep(st[i-1]);else shut(b.closest('dialog'))}
+  else if(a==='txback'){if(fStep==='wal'&&WS&&fWk){fWk='';goStep('wal');return}const st=fSteps(),i=st.indexOf(fStep);if(i>0)goStep(st[i-1]);else shut(b.closest('dialog'))}
   else if(a==='txnext'){if(fStep==='more'){const f=$('#txf');f.requestSubmit?f.requestSubmit():f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}else stepBy(1)}
   else if(a==='step')goStep(b.dataset.s);
   else if(a==='justmain'){const p=fPick();if(p){chips($('#txf').elements.k.value,top(cat(p.value)).id);afterPick('sub')}}
@@ -1868,6 +1950,8 @@ document.addEventListener('change',e=>{
   else if(e.target.name==='c'&&e.target.closest('#txf')){const from=e.target.closest('#f-s')?'sub':'cat';chips($('#txf').elements.k.value,e.target.value);afterPick(from)}
   else if(e.target.name==='w'&&e.target.closest('#txf'))afterPick('wal');
   else if(e.target.name==='mf'||e.target.name==='mt'){walKeep();const v=e.target.value;if(e.target.name==='mf'){if(wlM.t===v)wlM.t=wlM.f;wlM.f=v}else wlM.t=v;drawWal()}
+  // two people: changing the kind keeps the same owner where that owner has one, and never leaves one wallet on both sides
+  else if(e.target.name==='mfk'||e.target.name==='mtk'){walKeep();const k=e.target.value;if(e.target.name==='mfk'){wlM.f=walPick(k,walOwn(wlM.f),'');if(wlM.t===wlM.f)wlM.t=walPick(walKind(wlM.t).id,walOwn(wlM.t),wlM.f)}else wlM.t=walPick(k,walOwn(wlM.t),wlM.f);drawWal()}
   else if(e.target.name==='ck')parentOpts(e.target.value,'');
   else if(e.target.name==='ci'){$('#c-em').value='';logoMode()}
   else if(e.target.name==='cc')$('#c-ic').style.setProperty('--c',e.target.value);
@@ -1976,12 +2060,14 @@ const sySave=()=>{try{if(sy)localStorage.setItem(SK,JSON.stringify(sy));else loc
 // An older version of the app keeps only the entry fields it knows, so it drops newer ones (who added an entry, the person on a
 // debt) from what it receives. After an update the phone asks for the whole ledger once, and anything dropped comes back from
 // the server. Raise SY_V whenever an entry gains a field.
-const SY_V=4;
+const SY_V=5;
 if(sy&&sy.v!==SY_V){sy.since=0;sy.v=SY_V;sySave()}
 const canon=v=>JSON.stringify(v==null?null:v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(q=>[q,x[q]])):x);
-// A move between wallets travels as its own row ("meta|t:<id>") and the wallet amounts as "meta|wallets". A phone still on
+// A move between wallets travels as its own row ("meta|t:<id>"), one person's wallet amounts as "meta|wallets" and two
+// people's wallets (who they are, and the amounts) as "meta|wals", a row of its own so that a phone still on the version
+// with three wallets cannot overwrite it. A phone still on
 // an older version skips meta rows it does not know; sent as an entry, a move would show there as an expense.
-const syFlat=()=>{const o={};for(const m in S.months)for(const id in S.months[m]){const t=S.months[m][id];o[(t.k==='t'?'meta|t:':'tx|')+id]=t}for(const id in S.budgets)o['budget|'+id]=S.budgets[id];for(const id in S.cats)o['cat|'+id]=S.cats[id];o['meta|currency']=S.currency;if(S.wal)o['meta|wallets']=S.wal;return o};
+const syFlat=()=>{const o={};for(const m in S.months)for(const id in S.months[m]){const t=S.months[m][id];o[(t.k==='t'?'meta|t:':'tx|')+id]=t}for(const id in S.budgets)o['budget|'+id]=S.budgets[id];for(const id in S.cats)o['cat|'+id]=S.cats[id];o['meta|currency']=S.currency;if(S.wal)o['meta|wallets']=S.wal;if(S.wals)o['meta|wals']=S.wals;return o};
 // a code is ML- plus 20 letters and digits; O, I and L are read as 0 and 1, so a mistyped code still works
 const syNorm=c=>{let t=String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');if(t.length===22&&t.startsWith('ML'))t=t.slice(2);t=t.replace(/O/g,'0').replace(/[IL]/g,'1');return t.length===20&&[...t].every(ch=>SY_ABC.includes(ch))?'ML'+t:''};
 const syShow=k=>'ML-'+k.slice(2).match(/.{5}/g).join('-');
@@ -2004,7 +2090,9 @@ async function syRpc(args){
 // what changed on this phone since the last agreement goes into pending
 function syDiff(){
   if(!sy)return;const cur=syFlat(),now=Date.now();let ch=false;
-  const put=(k,d)=>{const sh=sy.shadow[k],m=Math.max(now,(sh?sh.m:0)+1);sy.shadow[k]={j:canon(d),m};sy.pending[k]={d,m};ch=true};
+  // wallet amounts a phone worked out by itself (auto) go up with the lowest change time there is, so amounts somebody
+  // typed always win, even on a phone that met the typed row while it was still on a version that could not read it
+  const put=(k,d)=>{const sh=sy.shadow[k],m=k==='meta|wals'&&d&&d.auto?1:Math.max(now,(sh?sh.m:0)+1);sy.shadow[k]={j:canon(d),m};sy.pending[k]={d,m};ch=true};
   for(const k in cur){const sh=sy.shadow[k];if(!sh||sh.j!==canon(cur[k]))put(k,cur[k])}
   for(const k in sy.shadow)if(!(k in cur)&&sy.shadow[k].j!=='null')put(k,null);
   if(ch){sySave();syKick()}
@@ -2019,7 +2107,7 @@ function syApply(items){
     ch.push(it);
   }
   if(!ch.length)return false;
-  const raw={currency:S.currency,budgets:{...S.budgets},cats:{...S.cats},wal:S.wal,months:{}};
+  const raw={currency:S.currency,budgets:{...S.budgets},cats:{...S.cats},wal:S.wal,wals:S.wals,months:{}};
   for(const m in S.months)raw.months[m]={...S.months[m]};
   for(const it of ch){
     const d=it.data,mv=it.kind==='meta'&&String(it.id).startsWith('t:'),id=mv?String(it.id).slice(2):it.id;
@@ -2030,6 +2118,7 @@ function syApply(items){
     else if(it.kind==='cat'){if(d==null)delete raw.cats[it.id];else raw.cats[it.id]=d}
     else if(it.kind==='meta'&&it.id==='currency'&&typeof d==='string')raw.currency=d;
     else if(it.kind==='meta'&&it.id==='wallets')raw.wal=d;
+    else if(it.kind==='meta'&&it.id==='wals')raw.wals=d;
   }
   loadSettings(raw);S.months={};
   for(const m in raw.months){if(!/^\d{4}-\d{2}$/.test(m))continue;const c=clean(raw.months[m]);if(Object.keys(c).length)S.months[m]=c}
@@ -2094,7 +2183,7 @@ async function syJoin(how){
     if(remote&&local){syFound={key,r,remote,local};syDialog('choose');return}
   }
   sy={key,since:0,shadow:{},pending:{},v:SY_V};
-  if(how==='replace'){S.months={};S.budgets={};S.cats={};delete S.wal;rebuild()}
+  if(how==='replace'){S.months={};S.budgets={};S.cats={};delete S.wal;delete S.wals;rebuild()}
   syApply(r.items);sy.since=r.seq;
   syDiff();                                                      // whatever only this phone has goes up
   syStore();sySave();syFound=null;status='sync';render();syDialog();syKick();
