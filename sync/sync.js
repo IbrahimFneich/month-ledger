@@ -18,14 +18,15 @@ const sySave=()=>{try{if(sy)localStorage.setItem(SK,JSON.stringify(sy));else loc
 // An older version of the app keeps only the entry fields it knows, so it drops newer ones (who added an entry, the person on a
 // debt) from what it receives. After an update the phone asks for the whole ledger once, and anything dropped comes back from
 // the server. Raise SY_V whenever an entry gains a field.
-const SY_V=5;
+const SY_V=6;
 if(sy&&sy.v!==SY_V){sy.since=0;sy.v=SY_V;sySave()}
 const canon=v=>JSON.stringify(v==null?null:v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(q=>[q,x[q]])):x);
 // A move between wallets travels as its own row ("meta|t:<id>"), one person's wallet amounts as "meta|wallets" and two
 // people's wallets (who they are, and the amounts) as "meta|wals", a row of its own so that a phone still on the version
 // with three wallets cannot overwrite it. A phone still on
 // an older version skips meta rows it does not know; sent as an entry, a move would show there as an expense.
-const syFlat=()=>{const o={};for(const m in S.months)for(const id in S.months[m]){const t=S.months[m][id];o[(t.k==='t'?'meta|t:':'tx|')+id]=t}for(const id in S.budgets)o['budget|'+id]=S.budgets[id];for(const id in S.cats)o['cat|'+id]=S.cats[id];o['meta|currency']=S.currency;if(S.wal)o['meta|wallets']=S.wal;if(S.wals)o['meta|wals']=S.wals;return o};
+// A category's photo travels as "meta|pic:<category id>": a small JPEG of at most 4,000 characters, one row each.
+const syFlat=()=>{const o={};for(const m in S.months)for(const id in S.months[m]){const t=S.months[m][id];o[(t.k==='t'?'meta|t:':'tx|')+id]=t}for(const id in S.budgets)o['budget|'+id]=S.budgets[id];for(const id in S.cats)o['cat|'+id]=S.cats[id];o['meta|currency']=S.currency;if(S.wal)o['meta|wallets']=S.wal;if(S.wals)o['meta|wals']=S.wals;for(const id in S.pics)o['meta|pic:'+id]=S.pics[id];return o};
 // a code is ML- plus 20 letters and digits; O, I and L are read as 0 and 1, so a mistyped code still works
 const syNorm=c=>{let t=String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');if(t.length===22&&t.startsWith('ML'))t=t.slice(2);t=t.replace(/O/g,'0').replace(/[IL]/g,'1');return t.length===20&&[...t].every(ch=>SY_ABC.includes(ch))?'ML'+t:''};
 const syShow=k=>'ML-'+k.slice(2).match(/.{5}/g).join('-');
@@ -65,7 +66,7 @@ function syApply(items){
     ch.push(it);
   }
   if(!ch.length)return false;
-  const raw={currency:S.currency,budgets:{...S.budgets},cats:{...S.cats},wal:S.wal,wals:S.wals,months:{}};
+  const raw={currency:S.currency,budgets:{...S.budgets},cats:{...S.cats},wal:S.wal,wals:S.wals,pics:{...S.pics},months:{}};
   for(const m in S.months)raw.months[m]={...S.months[m]};
   for(const it of ch){
     const d=it.data,mv=it.kind==='meta'&&String(it.id).startsWith('t:'),id=mv?String(it.id).slice(2):it.id;
@@ -77,6 +78,7 @@ function syApply(items){
     else if(it.kind==='meta'&&it.id==='currency'&&typeof d==='string')raw.currency=d;
     else if(it.kind==='meta'&&it.id==='wallets')raw.wal=d;
     else if(it.kind==='meta'&&it.id==='wals')raw.wals=d;
+    else if(it.kind==='meta'&&String(it.id).startsWith('pic:')){const id=String(it.id).slice(4);if(d==null)delete raw.pics[id];else raw.pics[id]=d}
   }
   loadSettings(raw);S.months={};
   for(const m in raw.months){if(!/^\d{4}-\d{2}$/.test(m))continue;const c=clean(raw.months[m]);if(Object.keys(c).length)S.months[m]=c}
@@ -141,7 +143,7 @@ async function syJoin(how){
     if(remote&&local){syFound={key,r,remote,local};syDialog('choose');return}
   }
   sy={key,since:0,shadow:{},pending:{},v:SY_V};
-  if(how==='replace'){S.months={};S.budgets={};S.cats={};delete S.wal;delete S.wals;rebuild()}
+  if(how==='replace'){S.months={};S.budgets={};S.cats={};S.pics={};delete S.wal;delete S.wals;rebuild()}
   syApply(r.items);sy.since=r.seq;
   syDiff();                                                      // whatever only this phone has goes up
   syStore();sySave();syFound=null;status='sync';render();syDialog();syKick();
