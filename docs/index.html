@@ -237,6 +237,32 @@ dialog form{--fp:20px;padding:0 var(--fp) 24px;display:grid;gap:18px}
 .swatches input:focus-visible+span{outline:2px solid var(--green);outline-offset:5px}
 .swatches .more span{background:var(--panel);color:var(--mute);box-shadow:none}
 .swatches .more .i{width:18px;height:18px}
+.swatches .more{margin-top:0}                    /* .more is also the folding section's class, which pushed the + down */
+/* a category photo fills the category's square, at every size; the wallet mark stays outside it */
+.ic.phf{background:none!important}
+.ic.phf>img.cph{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.i.pho{object-fit:cover;border-radius:5px}
+/* the logo on top of the category sheet, and the step that squares a photo */
+.bigl{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:-6px}
+.bigl .bl{border:0;padding:0;background:none;border-radius:21px}
+.bigl .ic{width:84px;height:84px;border-radius:21px}
+.bigl .ic .i{width:44px;height:44px}
+.bigl .ic .em{font-size:42px;line-height:1}
+.bigl .pills{display:flex;gap:8px}
+.pillb{height:30px;padding:0 14px;border:0;border-radius:999px;background:var(--panel);font-size:14px;font-weight:600;color:var(--green)}
+#pmd{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#pmd form{padding:0 0 4px;gap:8px}
+#pmd form::before{display:none}
+#pmd .gl{display:grid}
+#pmd .gl button{min-height:56px;border:0;background:none;font-size:18px;color:var(--green)}
+#pmd .gl button+button{border-top:1px solid var(--line)}
+#pmd .gl .red{color:var(--red)}
+#pmd .gl .b{font-weight:600}
+.cropf{position:relative;width:min(100%,280px);aspect-ratio:1;justify-self:center;border-radius:30px;overflow:hidden;background:#fff;touch-action:none;cursor:grab;box-shadow:0 0 0 1px var(--line)}
+.cropf img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.zoom{display:flex;align-items:center;gap:10px;padding:0 6px}
+.zoom .i{width:18px;height:18px;color:var(--mute)}
+.zoom input{flex:1;accent-color:var(--green)}
 .crow.grp{width:100%;border:0;background:none;text-align:left;border-radius:10px;cursor:pointer;color:var(--ink)}
 .crow.grp:active{background:var(--sel)}
 .ct .i{width:14px;height:14px;vertical-align:-2px;margin-left:4px;color:var(--mute)}
@@ -643,6 +669,7 @@ main{padding-top:calc(24px + env(safe-area-inset-top,0px))}
 <dialog id="cd" aria-labelledby="cdh">
   <form id="cf" novalidate>
     <div class="dh"><button type="button" class="cb" data-act="close" aria-label="Cancel"><span data-ic="x"></span></button><h2 id="cdh" tabindex="-1" autofocus>New category</h2><button class="cb primary" aria-label="Save"><span data-ic="check"></span></button></div>
+    <div class="bigl"><button type="button" class="bl" id="c-big" data-act="catpic" aria-label="Change the logo"></button><span class="pills"><button type="button" class="pillb" data-act="catpic">Edit</button><button type="button" class="pillb" id="c-adj" data-act="catadj" hidden>Adjust</button></span></div>
     <div id="c-k" class="seg2" role="radiogroup" aria-label="Type">
       <label><input type="radio" name="ck" value="e" checked><span>Expense</span></label>
       <label><input type="radio" name="ck" value="i"><span>Income</span></label>
@@ -707,6 +734,24 @@ main{padding-top:calc(24px + env(safe-area-inset-top,0px))}
   </form>
 </dialog>
 
+<dialog id="pmd" aria-labelledby="pmh">
+  <form method="dialog" novalidate>
+    <h2 id="pmh" class="sr" tabindex="-1" autofocus>The logo</h2>
+    <div class="gl"><button type="button" data-act="catpick" id="pm-pick">Choose a photo</button><button type="button" class="red" data-act="catrm" id="pm-rm">Remove the photo</button></div>
+    <div class="gl"><button type="button" class="b" data-act="close">Cancel</button></div>
+    <input type="file" id="c-file" accept="image/*" hidden>
+  </form>
+</dialog>
+
+<dialog id="crd" aria-labelledby="crh">
+  <form id="crf" novalidate>
+    <div class="dh"><button type="button" class="cb" data-act="close" aria-label="Cancel"><span data-ic="x"></span></button><h2 id="crh" tabindex="-1" autofocus>Move and scale</h2><button class="cb primary" aria-label="Use this photo"><span data-ic="check"></span></button></div>
+    <div class="cropf" id="cr-f"><img id="cr-i" alt="" draggable="false"></div>
+    <label class="zoom"><span data-ic="search"></span><input type="range" id="cr-z" min="0.5" max="4" step="any" value="1" aria-label="Zoom"></label>
+    <p class="foot">Drag the picture to move it. Slide all the way left to fit the whole picture, on white.</p>
+  </form>
+</dialog>
+
 <dialog id="nd" aria-labelledby="ndh">
   <form id="nf" method="dialog" novalidate>
     <div class="dh"><button type="button" class="cb" data-act="close" aria-label="Close"><span data-ic="x"></span></button><h2 id="ndh" tabindex="-1" autofocus>What's new</h2><span></span></div>
@@ -736,11 +781,12 @@ const fmt=(k,o)=>new Intl.DateTimeFormat(undefined,o).format(parseD(k));
 const monthName=m=>fmt(m,{month:'long',year:'numeric'});
 const VIEWS=['calendar','transactions','charts','budgets','settings'];
 // the version of this page, shown in Settings; the app's build script raises the last number with every update that ships
-const VER='1.0.18';
+const VER='1.0.19';
 // What changed in each version, newest first: [version, date, [lines]]. The first entry is the version being built; the
 // app's build script refuses to build otherwise, so no version ships without its note. Written for the people using the
 // app: what they can now do, in plain words.
 const NOTES=[
+['1.0.19','2026-12-10',['A category can have a photo as its logo. The category sheet now shows the logo large at the top: tap it, or Edit, to choose a photo, change it or remove it.','The photo is squared from its middle. When that cuts something off, Adjust lets you move it, zoom in, or fit the whole picture.','The photo fills the category\'s square everywhere: in the day list, the entry form, Charts, Budgets and Settings.','It works for new categories, sub-categories and the ones you already have. Picking an icon or an emoji puts the icon back.','The + in the colours lines up with the others again.']],
 ['1.0.18','2026-12-06',['On the phone the month takes the whole Calendar screen, with taller days. Tap a day to see its entries in a sheet, with New transaction at the bottom.','Swipe the month left or right to go to the next or the previous month.','The colour of a day goes in four steps, so a big day like rent no longer makes every other day look the same pale.','On a wide screen the day still shows beside the month.']],
 ['1.0.17','2026-12-04',['With two people in the ledger, each has their own Neo, Whish and cash, and there is one common cash.','The wallets sheet keeps its three cards. Each shows how much is yours, the other person\'s and common; tap a card to open it.','A new entry asks what kind of wallet paid, then whose.','Money moves between any two wallets.','The cash you had, and every entry saved so far, is the common cash.']],
 ['1.0.16','2026-12-03',['The app moves now: sheets slide in and out, steps and tabs glide, and the keys answer your tap.','When you save, the amount flies from the Save button to its day, and the totals roll to their new figure like a counter.','A black island at the top answers what you did: Saved, Updated, Deleted, Moved and more.','A deleted entry or move can be brought back with Undo for four seconds.','With Reduce Motion turned on in the iPhone\'s settings, nothing moves.']],
@@ -821,6 +867,7 @@ function rebuild(){
     const par=by[c.p];
     if(!(par&&par.id!==c.id&&par.k===c.k&&!par.p))c.p='';
     if(BRANDCOL[c.ic])c.col=BRANDCOL[c.ic];
+    c.pic=S.pics[c.id]||'';
   }
   LIST=all.filter(c=>!c.p).flatMap(t=>[t,...all.filter(c=>c.p===t.id)]);
 }
@@ -925,9 +972,10 @@ const PICK=['basket','cart','bag','tag','home','bolt','wifi','phone','receipt','
 // logos always keep their brand colour, whatever colour the category has
 const BRANDCOL={netflix:'#e50914',claude:'#d97757',playstation:'#0070d1',cablevision:'#4c1fa3',touch:'#009fb5',r_abd:'#e30a2c',r_barbar:'#1d4f9c',r_bob:'#343a40',r_chicken:'#e30613',r_ezzo:'#2f6f5e',r_fries:'#f4b400',r_jawad:'#14304a',r_malak:'#f3c623',r_zwz:'#8dc63f',r_aussie:'#d52228',r_cheese:'#6b3e1f'};
 const icon=n=>n&&n.startsWith('t:')?`<span class="i em" aria-hidden="true">${esc(n.slice(2))}</span>`:LOGO[n]?`<img class="i pic" src="${LOGO[n]}" alt="">`:BRAND[n]?`<svg class="i" viewBox="0 0 24 24" fill="${BRANDCOL[n]}" aria-hidden="true"><path d="${BRAND[n]}"/></svg>`:`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||IC.dots}</svg>`;
-const chip=c=>`<span class="ic" style="color:${c.col};background:${c.col}1f">${icon(c.ic)}</span>`;
+const chip=c=>c.pic?`<span class="ic phf"><img class="cph" src="${c.pic}" alt=""></span>`:`<span class="ic" style="color:${c.col};background:${c.col}1f">${icon(c.ic)}</span>`;
+const cicon=c=>c.pic?`<img class="i pho" src="${c.pic}" alt="">`:icon(c.ic);     // the small mark beside a category's name
 
-let S={currency:'USD',budgets:{},cats:{},months:{}};
+let S={currency:'USD',budgets:{},cats:{},pics:{},months:{}};
 const TK='month-ledger-theme';
 let theme='system';try{theme=localStorage.getItem(TK)||'system'}catch(e){}
 // who is using this copy: kept on this device only, and written on the entries added from it
@@ -1092,8 +1140,12 @@ function cleanCats(raw){
   }
   return o;
 }
+// category photos: a small square JPEG per category id, at most 4,000 characters (one row of the shared ledger). Kept for any well-formed id, because a photo can arrive from
+// the other phone before its category does; only categories that exist show one.
+const picOk=v=>typeof v==='string'&&v.length<=4000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+const cleanPics=raw=>{const o={};if(raw&&typeof raw==='object')for(const [id,v] of Object.entries(raw))if(/^[\w-]{1,40}$/.test(id)&&picOk(v)&&Object.keys(o).length<300)o[id]=v;return o};
 // categories first: budgets on custom categories are only kept if those categories are known
-const loadSettings=b=>{S.currency=CUR.includes(b.currency)?b.currency:'USD';const [rc,rb]=migrateGroups(b.cats,b.budgets);S.cats=cleanCats(rc);rebuild();S.budgets=cleanBudgets(rb);const w=cleanWal(b.wal);if(w)S.wal=w;else delete S.wal;const w2=cleanWals(b.wals);if(w2)S.wals=w2;else delete S.wals};
+const loadSettings=b=>{S.currency=CUR.includes(b.currency)?b.currency:'USD';const [rc,rb]=migrateGroups(b.cats,b.budgets);S.pics=cleanPics(b.pics);S.cats=cleanCats(rc);rebuild();S.budgets=cleanBudgets(rb);const w=cleanWal(b.wal);if(w)S.wal=w;else delete S.wal;const w2=cleanWals(b.wals);if(w2)S.wals=w2;else delete S.wals};
 
 const LK='month-ledger-v1';
 function loadLocal(){try{const b=JSON.parse(localStorage.getItem(LK)||'null');if(b){loadSettings(b);S.months={};for(const m in b.months||{}){const it=clean(b.months[m]);if(Object.keys(it).length)S.months[m]=it}}}catch(e){status='mem'}}
@@ -1111,6 +1163,7 @@ function persist(key){
   })();
 }
 async function write(key){
+  if(key.startsWith('pic:')){const id=key.slice(4),ref=db.doc('data/users/'+uid+'/pic-'+id);return S.pics[id]?ref.set({u:S.pics[id]}):ref.delete()}   // a photo per document
   const ref=db.doc('data/users/'+uid+'/'+(key==='settings'?'settings':'m-'+key));
   if(key==='settings')return ref.set({currency:S.currency,budgets:S.budgets,cats:S.cats,...(S.wal?{wal:S.wal}:{}),...(S.wals?{wals:S.wals}:{})});
   const it=S.months[key];
@@ -1135,15 +1188,17 @@ async function connect(){
     const timer=setTimeout(()=>{if(status==='loading'){status='slow';render()}},10000);
     db.collection('data/users/'+uid).onSnapshot(snap=>{
       if(!snap.metadata.fromCache){clearTimeout(timer);status='db'}
-      const months={};let gotSettings=false;
+      const months={},pics={};let gotSettings=false;
       for(const doc of snap.docs){
         const b=doc.data()||{};
         if(doc.id==='settings'){gotSettings=true;if(!dirty.has('settings'))loadSettings(b)}
+        else if(doc.id.startsWith('pic-')){const id=doc.id.slice(4);if(!dirty.has('pic:'+id)&&picOk(b.u))pics[id]=b.u}
         else if(doc.id.startsWith('m-')){const m=doc.id.slice(2);if(!dirty.has(m)){const it=clean(b.items);if(Object.keys(it).length)months[m]=it}}
       }
       if(!gotSettings&&!dirty.has('settings'))loadSettings({})
       for(const m of dirty)if(m!=='settings'&&S.months[m])months[m]=S.months[m];
-      S.months=months;setFmt();render();
+      for(const k of dirty)if(k.startsWith('pic:')&&S.pics[k.slice(4)])pics[k.slice(4)]=S.pics[k.slice(4)];
+      S.months=months;S.pics=cleanPics(pics);rebuild();setFmt();render();
     },()=>{clearTimeout(timer);status='err';render()});
   }catch(e){status='local';loadLocal();render()}
 }
@@ -1157,7 +1212,7 @@ const addBtn=()=>`<button class="btn primary" type="button" data-act="add" ${rea
 const row=(t,ctx)=>{
   const f=typeof ctx==='string'?ctx:'';
   if(t.k==='t'){const A=walNorm(t.w),B=walNorm(t.w2),out=A===f,nm=f?(out?'To '+walName(B):'From '+walName(A)):wal(A).name+' → '+wal(B).name,ow=WS&&!f?walWho(walOwn(A))+(walOwn(A)===walOwn(B)?'':' → '+walWho(walOwn(B)))+' · ':'Moved · ';return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}"><span class="ic mv">${icon('swap')}</span><span><span class="rn">${esc(nm)}</span><span class="rs">${esc(ow)}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra">${esc(f?(out?money(-t.a):'+'+money(t.a)):money(t.a))}</span>${badge(t.by)}</span></button>`}
-  const c=cat(t.c);return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}">${walOn()&&!f?`<span class="ic wm" style="color:${c.col};background:${c.col}1f">${icon(c.ic)}${walIcon(walOf(t),'mk')}</span>`:chip(c)}<span><span class="rn">${esc(c.name)}${t.items?`<i class="itag">${itemCount(t.items.length)}</i>`:''}</span><span class="rs">${c.p?esc(cat(c.p).name)+' · ':''}${t.to?`<i class="tg" style="--c:${tcol(t.to)}">${t.k==='i'?'From ':'To '}${esc(t.to)}</i> `:''}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra ${t.k==='i'?'pos':'neg'}">${esc(t.k==='i'?'+'+money(t.a):money(-t.a))}</span>${badge(t.by)}</span></button>`};
+  const c=cat(t.c);return `<button class="row" type="button" data-act="tx" data-id="${esc(t.id)}">${walOn()&&!f?(c.pic?`<span class="ic wm phf"><img class="cph" src="${c.pic}" alt="">${walIcon(walOf(t),'mk')}</span>`:`<span class="ic wm" style="color:${c.col};background:${c.col}1f">${icon(c.ic)}${walIcon(walOf(t),'mk')}</span>`):chip(c)}<span><span class="rn">${esc(c.name)}${t.items?`<i class="itag">${itemCount(t.items.length)}</i>`:''}</span><span class="rs">${c.p?esc(cat(c.p).name)+' · ':''}${t.to?`<i class="tg" style="--c:${tcol(t.to)}">${t.k==='i'?'From ':'To '}${esc(t.to)}</i> `:''}${esc(t.n||fmt(t.d,{month:'short',day:'numeric'}))}</span></span><span class="rr"><span class="ra ${t.k==='i'?'pos':'neg'}">${esc(t.k==='i'?'+'+money(t.a):money(-t.a))}</span>${badge(t.by)}</span></button>`};
 const whoBar=()=>P.length>1?`<div class="segc pf" role="group" aria-label="Whose entries">${[['','Everyone'],...P.map(p=>[p,p])].map(([v,l])=>`<button type="button" data-act="only" data-p="${esc(v)}" aria-pressed="${only===v}">${esc(l)}</button>`).join('')}</div>`:'';
 
 const HEAT=[0,6,11,16,22];                      // percent of the day tint, by step
@@ -1289,7 +1344,7 @@ function vBudgets(){
   const loose=nob.filter(c=>!c.p&&spent[c.id]>0).sort((a,b)=>spent[b.id]-spent[a.id]),rest=nob.filter(c=>!loose.includes(c));
   const ro=readOnly?'disabled':'';
   const nrow=c=>`<button type="button" class="pill nrow" data-act="budget" data-c="${esc(c.id)}" ${ro}>${chip(c)}<span class="tn">${esc(c.name)}<span class="mute small">${esc(money(spent[c.id]))} spent</span></span><span class="setb">Set budget</span>${icon('chevR')}</button>`;
-  const pillB=c=>`<button type="button" class="pill" data-act="budget" data-c="${esc(c.id)}" ${ro}><span style="color:${c.col}">${icon(c.ic)}</span>${esc(c.name)}</button>`;
+  const pillB=c=>`<button type="button" class="pill" data-act="budget" data-c="${esc(c.id)}" ${ro}><span style="color:${c.col}">${cicon(c)}</span>${esc(c.name)}</button>`;
   return `<header class="vh"><h1>Budgets</h1><div class="hc">${monthBar()}</div></header>
   <div class="bgrid"><div class="bside">${sumCard}</div><div class="bcol">
    ${over.length?`<p class="dgh"><span>Over budget</span><span>${over.length}</span></p><div class="gl blist">${over.map(brow).join('')}</div>`:''}
@@ -1327,7 +1382,7 @@ function vSettings(){
    </div>
   </div>`;
 }
-const pill=c=>`<button type="button" class="pill" data-act="cat" data-c="${esc(c.id)}" ${readOnly?'disabled':''}><span style="color:${c.col}">${icon(c.ic)}</span>${esc(c.name)}</button>`;
+const pill=c=>`<button type="button" class="pill" data-act="cat" data-c="${esc(c.id)}" ${readOnly?'disabled':''}><span style="color:${c.col}">${cicon(c)}</span>${esc(c.name)}</button>`;
 function catSection(k,l){
   return `<p class="dgh">${l}</p><div class="gl">`+tops(k).map(t=>{const s=subsOf(t.id);
     return `<div class="tnode"><button type="button" class="pill trow" data-act="cat" data-c="${esc(t.id)}" ${readOnly?'disabled':''}>${chip(t)}<span class="tn">${esc(t.name)}</span>${icon('chevR')}</button><div class="nob tsubs">${s.map(pill).join('')}<button type="button" class="chipnew sm" data-act="newcat" data-k="${k}" data-p="${t.id}" aria-label="Add a sub-category to ${esc(t.name)}" ${readOnly?'disabled':''}>${icon('plus')}Sub</button></div></div>`}).join('')+'</div>';
@@ -1506,7 +1561,7 @@ function route(){const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!=='setti
 // Nothing is chosen until the person taps: a new entry no longer starts on the first category.
 function chips(k,selId){
   const pick=kinds(k).some(c=>c.id===selId)?selId:null,main=pick?top(cat(pick)):null,subs=main?subsOf(main.id):[];
-  const lab=(c,cls)=>{const n=!c.p&&subsOf(c.id).length;return `<label style="--c:${c.col}"${cls?` class="${cls}"`:''}><input type="radio" name="c" value="${c.id}"${c.id===pick?' checked':''}><span>${icon(c.ic)}${esc(c.name)}${n?`<small class="cnt">${n}</small>`:''}</span></label>`};
+  const lab=(c,cls)=>{const n=!c.p&&subsOf(c.id).length;return `<label style="--c:${c.col}"${cls?` class="${cls}"`:''}><input type="radio" name="c" value="${c.id}"${c.id===pick?' checked':''}><span>${cicon(c)}${esc(c.name)}${n?`<small class="cnt">${n}</small>`:''}</span></label>`};
   $('#f-c').innerHTML=`<div class="chips">${tops(k).map(c=>lab(c,main&&c.id===main.id&&c.id!==pick?'path':'')).join('')}<button type="button" class="chipnew" data-act="newcat">${icon('plus')}New</button></div>`;
   $('#f-s').innerHTML=main?`<div class="chips" style="--c:${main.col}">${subs.map(c=>lab(c)).join('')}<button type="button" class="cjust${pick===main.id?' on':''}" data-act="justmain">Just ${esc(main.name)}</button><button type="button" class="chipnew" data-act="newcat" data-p="${main.id}">${icon('plus')}Add to ${esc(main.name)}</button></div>`:'';
   debtRow();
@@ -1557,9 +1612,70 @@ function parentOpts(k,sel){
 }
 // a logo keeps its brand colour, so the colour choice hides while one is picked
 function logoMode(){
-  const em=$('#c-em').value.trim(),ci=document.querySelector('#c-ic input[name=ci]:checked'),lc=!em&&ci&&BRANDCOL[ci.value];
+  const em=$('#c-em').value.trim(),ci=document.querySelector('#c-ic input[name=ci]:checked'),lc=!em&&ci&&BRANDCOL[ci.value];   // only a brand icon fixes the colour: with a photo the colour stays
   $('#c-colf').hidden=!!lc;$('#c-logo').hidden=!lc;
   $('#c-ic').style.setProperty('--c',lc||(document.querySelector('#c-cols input[name=cc]:checked')||$('#c-col')).value);
+  drawLogo();
+}
+// ----- a photo as the logo: chosen from the logo on top, squared from the middle, adjustable, saved small -----
+// cPic: undefined while unchanged, a JPEG data URL once chosen, null once removed. cPicSrc: the picture chosen in this sheet.
+let cPic,cPicSrc=null,crW=null;
+const curPic=()=>cPic===undefined?(cEdit&&S.pics[cEdit.id])||'':cPic||'';
+function drawLogo(){
+  const p=curPic(),em=$('#c-em').value.trim(),ci=document.querySelector('#c-ic input[name=ci]:checked'),ic=em?'t:'+firstChar(em):ci?ci.value:'dots';
+  const col=BRANDCOL[ic]||(document.querySelector('#c-cols input[name=cc]:checked')||$('#c-col')).value;
+  $('#c-big').innerHTML=p?`<span class="ic phf"><img class="cph" src="${p}" alt=""></span>`:`<span class="ic" style="color:${col};background:${col}1f">${icon(ic)}</span>`;
+  $('#c-adj').hidden=!(p&&cPicSrc);
+}
+const picSide=c=>Math.min(c.w,c.h)/c.z,picZmin=c=>Math.min(c.w,c.h)/Math.max(c.w,c.h);
+const picClamp=c=>{c.z=Math.min(4,Math.max(picZmin(c),+c.z||1));const sd=picSide(c);for(const [k,n] of [['cx',c.w],['cy',c.h]])c[k]=sd>=n?n/2:Math.min(n-sd/2,Math.max(sd/2,c[k]));return c};
+// the square of side min(w,h)/z around (cx,cy), on white where it runs past the picture, drawn large then halved down
+function picSquare(src,c,n){
+  const sd=picSide(c),sx=c.cx-sd/2,sy=c.cy-sd/2,k=n*4/sd,big=document.createElement('canvas');big.width=big.height=n*4;
+  const x=big.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,n*4,n*4);x.imageSmoothingQuality='high';
+  const x0=Math.max(0,sx),y0=Math.max(0,sy),x1=Math.min(c.w,sx+sd),y1=Math.min(c.h,sy+sd);x.drawImage(src,x0,y0,x1-x0,y1-y0,(x0-sx)*k,(y0-sy)*k,(x1-x0)*k,(y1-y0)*k);
+  const out=document.createElement('canvas');out.width=out.height=n;const o=out.getContext('2d');o.imageSmoothingQuality='high';o.drawImage(big,0,0,n,n);return out;
+}
+// the largest size and best quality that still fits one row
+function picSave(src,c){
+  for(const n of [96,88,80,72,64])for(const q of [.82,.72,.62]){const u=picSquare(src,c,n).toDataURL('image/jpeg',q);if(picOk(u))return u}
+  const u=picSquare(src,c,56).toDataURL('image/jpeg',.55);return picOk(u)?u:'';
+}
+// a chosen file, opened as a picture (the receipt reader opens photos the same way) and capped at 2,000 pixels
+async function picRead(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('image'));i.src=url});
+    const k=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));
+    const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);return c;
+  }finally{URL.revokeObjectURL(url)}
+}
+$('#c-file').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  let src=null;try{src=await picRead(f)}catch(err){}
+  shut($('#pmd'));if(!$('#cd').open)return;                    // the sheet was closed meanwhile
+  const c=src&&picClamp({w:src.width,h:src.height,cx:src.width/2,cy:src.height/2,z:1}),u=src&&picSave(src,c);
+  if(!u)return fail($('#c-err'),'That file could not be opened as a picture. Try a JPEG or PNG.');
+  $('#c-err').hidden=true;cPicSrc={src,crop:c};cPic=u;logoMode();
+});
+$('#c-file').addEventListener('cancel',()=>shut($('#pmd')));
+// Move and scale: crW is the crop being changed; it only replaces the photo's crop on the check button
+function crPlace(){
+  const f=$('#cr-f'),img=$('#cr-i');if(!crW||!f.clientWidth)return;
+  const F=f.clientWidth,k=F/picSide(crW);img.style.width=crW.w*k+'px';img.style.height=crW.h*k+'px';img.style.left=(F/2-crW.cx*k)+'px';img.style.top=(F/2-crW.cy*k)+'px';
+}
+{
+  let dr=null;
+  $('#cr-f').addEventListener('pointerdown',e=>{if(!crW)return;dr={x:e.clientX,y:e.clientY,cx:crW.cx,cy:crW.cy,k:picSide(crW)/$('#cr-f').clientWidth};try{$('#cr-f').setPointerCapture(e.pointerId)}catch(err){}e.preventDefault()});
+  $('#cr-f').addEventListener('pointermove',e=>{if(!dr)return;crW.cx=dr.cx-(e.clientX-dr.x)*dr.k;crW.cy=dr.cy-(e.clientY-dr.y)*dr.k;picClamp(crW);crPlace()});
+  for(const t of ['pointerup','pointercancel'])$('#cr-f').addEventListener(t,()=>{dr=null});
+  $('#cr-z').addEventListener('input',e=>{if(!crW)return;crW.z=+e.target.value;picClamp(crW);crPlace()});
+  $('#crf').addEventListener('submit',e=>{e.preventDefault();if(!crW||!cPicSrc)return shut($('#crd'));const u=picSave(cPicSrc.src,crW);if(u){cPicSrc.crop=crW;cPic=u;logoMode()}shut($('#crd'))});
+}
+function openCrop(){
+  if(!cPicSrc)return;crW={...cPicSrc.crop};
+  $('#cr-i').src=cPicSrc.src.toDataURL('image/jpeg',.86);$('#cr-z').min=picZmin(crW).toFixed(3);$('#cr-z').value=String(crW.z);
+  pop($('#crd'));requestAnimationFrame(crPlace);$('#cr-i').onload=crPlace;
 }
 function openCat(id,k,p){
   if(readOnly)return;
@@ -1575,8 +1691,9 @@ function openCat(id,k,p){
   $('#c-ic').innerHTML=PICK.map(n=>`<label><input type="radio" name="ci" value="${n}" aria-label="${n}"${!typed&&n===ic?' checked':''}><span>${icon(n)}</span></label>`).join('');
   logoMode();
   $('#c-del').hidden=!(c&&c.custom);$('#c-del').textContent='Delete';
-  $('#c-reset').hidden=!(c&&!c.custom&&S.cats[c.id]);
+  $('#c-reset').hidden=!(c&&!c.custom&&(S.cats[c.id]||S.pics[c.id]));
   $('#c-err').hidden=true;
+  cPic=undefined;cPicSrc=null;logoMode();
   pop($('#cd'));
   if(!c)$('#c-n').focus();
 }
@@ -1598,6 +1715,7 @@ $('#cf').addEventListener('submit',e=>{
     if(name!==b.name)o.name=name;if(ic!==b.ic)o.ic=ic;if(col!==b.col)o.col=col;if(p!==(b.p||''))o.p=p;
     if(Object.keys(o).length)S.cats[id]=o;else delete S.cats[id];
   }
+  if(cPic!==undefined){if(cPic)S.pics[id]=cPic;else delete S.pics[id];persist('pic:'+id)}
   catSaved(id);
 });
 $('#c-del').addEventListener('click',()=>{
@@ -1610,9 +1728,9 @@ $('#c-del').addEventListener('click',()=>{
     if(msg.length)fail($('#c-err'),msg.join(' '));
     return;
   }
-  delete S.cats[cEdit.id];delete S.budgets[cEdit.id];catSaved('?');
+  delete S.cats[cEdit.id];delete S.budgets[cEdit.id];if(S.pics[cEdit.id]){delete S.pics[cEdit.id];persist('pic:'+cEdit.id)}catSaved('?');
 });
-$('#c-reset').addEventListener('click',()=>{if(cEdit){delete S.cats[cEdit.id];catSaved(cEdit.id)}});
+$('#c-reset').addEventListener('click',()=>{if(cEdit){delete S.cats[cEdit.id];if(S.pics[cEdit.id]){delete S.pics[cEdit.id];persist('pic:'+cEdit.id)}catSaved(cEdit.id)}});
 function openTx(id){
   if(readOnly)return;
   const t=id?findTx(id):null;editing=t;delArmed=false;
@@ -1825,7 +1943,7 @@ function openX(m){
   xMode=m;xArmed=null;const t=$('#x-t'),go=$('#x-go');
   $('#xdh').textContent=m==='export'?'Export':'Import';$('#x-err').hidden=true;
   if(m==='export'){
-    t.readOnly=true;t.value=JSON.stringify({app:'month-ledger',v:1,currency:S.currency,budgets:S.budgets,cats:S.cats,...(S.wal?{wal:S.wal}:{}),...(S.wals?{wals:S.wals}:{}),months:S.months});
+    t.readOnly=true;t.value=JSON.stringify({app:'month-ledger',v:1,currency:S.currency,budgets:S.budgets,cats:S.cats,...(Object.keys(S.pics).length?{pics:S.pics}:{}),...(S.wal?{wal:S.wal}:{}),...(S.wals?{wals:S.wals}:{}),months:S.months});
     $('#x-help').textContent='Copy this text, then open the other copy or the iPhone app and use Settings > Import.';
     go.className='drow tint';go.textContent='Copy';
   }else{
@@ -1840,11 +1958,11 @@ function parseX(txt){
   return b&&typeof b==='object'&&b.months&&typeof b.months==='object'?b:null;
 }
 function importX(b){
-  const old=Object.keys(S.months);
+  const old=Object.keys(S.months),oldPics=Object.keys(S.pics);
   loadSettings(b);S.months={};
   for(const m in b.months){if(!/^\d{4}-\d{2}$/.test(m))continue;const it=clean(b.months[m]);if(Object.keys(it).length)S.months[m]=it}
   setFmt();
-  if(mode==='db'){new Set([...old,...Object.keys(S.months)]).forEach(persist);persist('settings')}else saveLocal();
+  if(mode==='db'){new Set([...old,...Object.keys(S.months)]).forEach(persist);new Set([...oldPics,...Object.keys(S.pics)]).forEach(id=>persist('pic:'+id));persist('settings')}else saveLocal();
   render();
 }
 $('#x-t').addEventListener('focus',e=>{if(xMode==='export')e.target.select()});
@@ -1957,6 +2075,10 @@ document.addEventListener('click',e=>{
   else if(a==='erase-yes')eraseTx();
   else if(a==='newcat')openCat(null,b.dataset.k||($('#txd').open?$('#txf').elements.k.value:'e'),b.dataset.p);
   else if(a==='cat')openCat(b.dataset.c);
+  else if(a==='catpic'){const p=curPic();$('#pm-pick').textContent=p?'Choose another photo':'Choose a photo';$('#pm-rm').hidden=!p;pop($('#pmd'))}
+  else if(a==='catpick')$('#c-file').click();             // in the tap itself, as the receipt reader does, so the iPhone opens its picker
+  else if(a==='catrm'){cPic=null;cPicSrc=null;logoMode();shut($('#pmd'))}
+  else if(a==='catadj')openCrop();
   else if(a==='grp'){const g=b.dataset.g;openG.has(g)?openG.delete(g):openG.add(g);render()}
   else if(a==='notes')openNotes();
   else if(a==='items')openItems();
@@ -1985,8 +2107,8 @@ document.addEventListener('input',e=>{
   if(el.id==='q'){q=el.value;$('#txbody').innerHTML=txBody()}
   else if(el.classList.contains('amt')){const v=numOnly(el.value);if(v!==el.value)el.value=v;if(el.id==='b-a')sliderFromInput();else if(el.id==='f-a')$('#f-next').disabled=fStep==='amount'&&!(parseAmt(v)>0);else if(el.id==='wl-a')walFxLine()}
   else if(el.id==='f-to'){if(fStep==='who')$('#f-next').textContent=el.value.trim()?'Next':'Skip'}
-  else if(el.id==='c-col'){$('#c-ic').style.setProperty('--c',el.value);document.querySelectorAll('#c-cols input[name=cc]').forEach(r=>r.checked=false)}
-  else if(el.id==='c-em'){if(el.value.trim())document.querySelectorAll('#c-ic input[name=ci]').forEach(r=>r.checked=false);logoMode()}
+  else if(el.id==='c-col'){document.querySelectorAll('#c-cols input[name=cc]').forEach(r=>r.checked=false);logoMode()}
+  else if(el.id==='c-em'){if(el.value.trim()){document.querySelectorAll('#c-ic input[name=ci]').forEach(r=>r.checked=false);if(curPic()){cPic=null;cPicSrc=null}}logoMode()}
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='cur'){S.currency=e.target.value;setFmt();persist('settings');render()}
@@ -1997,9 +2119,9 @@ document.addEventListener('change',e=>{
   // two people: changing the kind keeps the same owner where that owner has one, and never leaves one wallet on both sides
   else if(e.target.name==='mfk'||e.target.name==='mtk'){walKeep();const k=e.target.value;if(e.target.name==='mfk'){wlM.f=walPick(k,walOwn(wlM.f),'');if(wlM.t===wlM.f)wlM.t=walPick(walKind(wlM.t).id,walOwn(wlM.t),wlM.f)}else wlM.t=walPick(k,walOwn(wlM.t),wlM.f);drawWal()}
   else if(e.target.name==='ck')parentOpts(e.target.value,'');
-  else if(e.target.name==='ci'){$('#c-em').value='';logoMode()}
-  else if(e.target.name==='cc')$('#c-ic').style.setProperty('--c',e.target.value);
-  else if(e.target.id==='c-col')swatches(e.target.value.toLowerCase());
+  else if(e.target.name==='ci'){$('#c-em').value='';if(curPic()){cPic=null;cPicSrc=null}logoMode()}
+  else if(e.target.name==='cc')logoMode();
+  else if(e.target.id==='c-col'){swatches(e.target.value.toLowerCase());logoMode()}
 });
 window.addEventListener('hashchange',route);
 
@@ -2074,6 +2196,7 @@ try{const sideRO=new ResizeObserver(()=>{buildMag();moveLens()});sideRO.observe(
     if(e.touches.length>1||!e.cancelable||!document.querySelector('dialog[open]'))return;
     const t=e.touches[0],dx=lx-t.clientX,dy=ly-t.clientY,el=e.target.nodeType===1?e.target:e.target.parentElement,d=el&&el.closest('dialog[open]');
     lx=t.clientX;ly=t.clientY;
+    if(el&&el.closest('.cropf,input[type=range]'))return;          // the photo frame and the zoom slider move themselves
     if(d){
       if(Math.abs(dx)>Math.abs(dy))return;                       // sideways: a switch being slid, or the caret in a text box
       for(let n=el;n;n=n===d?null:n.parentElement)if(canScroll(n,dy))return;
@@ -2104,14 +2227,15 @@ const sySave=()=>{try{if(sy)localStorage.setItem(SK,JSON.stringify(sy));else loc
 // An older version of the app keeps only the entry fields it knows, so it drops newer ones (who added an entry, the person on a
 // debt) from what it receives. After an update the phone asks for the whole ledger once, and anything dropped comes back from
 // the server. Raise SY_V whenever an entry gains a field.
-const SY_V=5;
+const SY_V=6;
 if(sy&&sy.v!==SY_V){sy.since=0;sy.v=SY_V;sySave()}
 const canon=v=>JSON.stringify(v==null?null:v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(q=>[q,x[q]])):x);
 // A move between wallets travels as its own row ("meta|t:<id>"), one person's wallet amounts as "meta|wallets" and two
 // people's wallets (who they are, and the amounts) as "meta|wals", a row of its own so that a phone still on the version
 // with three wallets cannot overwrite it. A phone still on
 // an older version skips meta rows it does not know; sent as an entry, a move would show there as an expense.
-const syFlat=()=>{const o={};for(const m in S.months)for(const id in S.months[m]){const t=S.months[m][id];o[(t.k==='t'?'meta|t:':'tx|')+id]=t}for(const id in S.budgets)o['budget|'+id]=S.budgets[id];for(const id in S.cats)o['cat|'+id]=S.cats[id];o['meta|currency']=S.currency;if(S.wal)o['meta|wallets']=S.wal;if(S.wals)o['meta|wals']=S.wals;return o};
+// A category's photo travels as "meta|pic:<category id>": a small JPEG of at most 4,000 characters, one row each.
+const syFlat=()=>{const o={};for(const m in S.months)for(const id in S.months[m]){const t=S.months[m][id];o[(t.k==='t'?'meta|t:':'tx|')+id]=t}for(const id in S.budgets)o['budget|'+id]=S.budgets[id];for(const id in S.cats)o['cat|'+id]=S.cats[id];o['meta|currency']=S.currency;if(S.wal)o['meta|wallets']=S.wal;if(S.wals)o['meta|wals']=S.wals;for(const id in S.pics)o['meta|pic:'+id]=S.pics[id];return o};
 // a code is ML- plus 20 letters and digits; O, I and L are read as 0 and 1, so a mistyped code still works
 const syNorm=c=>{let t=String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');if(t.length===22&&t.startsWith('ML'))t=t.slice(2);t=t.replace(/O/g,'0').replace(/[IL]/g,'1');return t.length===20&&[...t].every(ch=>SY_ABC.includes(ch))?'ML'+t:''};
 const syShow=k=>'ML-'+k.slice(2).match(/.{5}/g).join('-');
@@ -2151,7 +2275,7 @@ function syApply(items){
     ch.push(it);
   }
   if(!ch.length)return false;
-  const raw={currency:S.currency,budgets:{...S.budgets},cats:{...S.cats},wal:S.wal,wals:S.wals,months:{}};
+  const raw={currency:S.currency,budgets:{...S.budgets},cats:{...S.cats},wal:S.wal,wals:S.wals,pics:{...S.pics},months:{}};
   for(const m in S.months)raw.months[m]={...S.months[m]};
   for(const it of ch){
     const d=it.data,mv=it.kind==='meta'&&String(it.id).startsWith('t:'),id=mv?String(it.id).slice(2):it.id;
@@ -2163,6 +2287,7 @@ function syApply(items){
     else if(it.kind==='meta'&&it.id==='currency'&&typeof d==='string')raw.currency=d;
     else if(it.kind==='meta'&&it.id==='wallets')raw.wal=d;
     else if(it.kind==='meta'&&it.id==='wals')raw.wals=d;
+    else if(it.kind==='meta'&&String(it.id).startsWith('pic:')){const id=String(it.id).slice(4);if(d==null)delete raw.pics[id];else raw.pics[id]=d}
   }
   loadSettings(raw);S.months={};
   for(const m in raw.months){if(!/^\d{4}-\d{2}$/.test(m))continue;const c=clean(raw.months[m]);if(Object.keys(c).length)S.months[m]=c}
@@ -2227,7 +2352,7 @@ async function syJoin(how){
     if(remote&&local){syFound={key,r,remote,local};syDialog('choose');return}
   }
   sy={key,since:0,shadow:{},pending:{},v:SY_V};
-  if(how==='replace'){S.months={};S.budgets={};S.cats={};delete S.wal;delete S.wals;rebuild()}
+  if(how==='replace'){S.months={};S.budgets={};S.cats={};S.pics={};delete S.wal;delete S.wals;rebuild()}
   syApply(r.items);sy.since=r.seq;
   syDiff();                                                      // whatever only this phone has goes up
   syStore();sySave();syFound=null;status='sync';render();syDialog();syKick();
