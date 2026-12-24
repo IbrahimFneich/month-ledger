@@ -580,6 +580,9 @@ dialog::backdrop{touch-action:none}
 .wsub .gl:has(>.wr[aria-expanded=true]){box-shadow:inset 0 0 0 2px var(--green)}
 button.wr{border:0;background:none;width:100%;text-align:left;font:inherit;color:inherit}
 .wr .wra .i{width:16px;height:16px;color:var(--mute)}
+.wra.wto{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:0 6px}
+.wra.wto small{display:inline;font-size:15px}
+.wra.wto .warr{color:var(--mute);font-weight:500}
 .chips.cwho label>span{height:32px;padding:0 13px;font-size:14px}
 .ic .wl.mk[style]{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--c)}
 .gl .ic .wl.mk[style]{box-shadow:0 0 0 2px var(--grp),0 0 0 3.5px var(--c)}
@@ -781,11 +784,12 @@ const fmt=(k,o)=>new Intl.DateTimeFormat(undefined,o).format(parseD(k));
 const monthName=m=>fmt(m,{month:'long',year:'numeric'});
 const VIEWS=['calendar','transactions','charts','budgets','settings'];
 // the version of this page, shown in Settings; the app's build script raises the last number with every update that ships
-const VER='1.0.19';
+const VER='1.0.20';
 // What changed in each version, newest first: [version, date, [lines]]. The first entry is the version being built; the
 // app's build script refuses to build otherwise, so no version ships without its note. Written for the people using the
 // app: what they can now do, in plain words.
 const NOTES=[
+['1.0.20','2026-12-24',['A tap outside a day, What\'s new, the logo menu or the wallet cards closes it. Sheets you type into stay open, so a stray tap cannot lose what you typed.','When an entry asks which wallet paid, each wallet shows what it holds now and what it would hold after, with an arrow between them.']],
 ['1.0.19','2026-12-10',['A category can have a photo as its logo. The category sheet now shows the logo large at the top: tap it, or Edit, to choose a photo, change it or remove it.','The photo is squared from its middle. When that cuts something off, Adjust lets you move it, zoom in, or fit the whole picture.','The photo fills the category\'s square everywhere: in the day list, the entry form, Charts, Budgets and Settings.','It works for new categories, sub-categories and the ones you already have. Picking an icon or an emoji puts the icon back.','The + in the colours lines up with the others again.']],
 ['1.0.18','2026-12-06',['On the phone the month takes the whole Calendar screen, with taller days. Tap a day to see its entries in a sheet, with New transaction at the bottom.','Swipe the month left or right to go to the next or the previous month.','The colour of a day goes in four steps, so a big day like rent no longer makes every other day look the same pale.','On a wide screen the day still shows beside the month.']],
 ['1.0.17','2026-12-04',['With two people in the ledger, each has their own Neo, Whish and cash, and there is one common cash.','The wallets sheet keeps its three cards. Each shows how much is yours, the other person\'s and common; tap a card to open it.','A new entry asks what kind of wallet paid, then whose.','Money moves between any two wallets.','The cash you had, and every entry saved so far, is the common cash.']],
@@ -1511,6 +1515,14 @@ function shut(d){
   return Promise.race([a.finished.catch(()=>{}),new Promise(r=>setTimeout(r,280))]).then(()=>{if(d._bye===a)sheetEnd(d)});
 }
 document.addEventListener('cancel',e=>{if(e.target.tagName==='DIALOG'&&!still()){e.preventDefault();shut(e.target)}},true);
+// A tap on the dimmed area outside a sheet closes it when the sheet only shows things or offers a choice: a day, What's
+// new, the logo menu, the wallet cards, an export. A sheet you type into stays open, so a stray tap cannot throw away
+// what you typed; Escape, the close button and Cancel still close it.
+const tapOut=d=>['dd','nd','pmd'].includes(d.id)||d.id==='wld'&&wlS==='cards'||d.id==='xd'&&xMode==='export';
+document.addEventListener('click',e=>{
+  const d=e.target;if(d.tagName!=='DIALOG'||!d.open||d._bye||!tapOut(d))return;       // a tap on the backdrop lands on its dialog
+  const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)shut(d);
+});
 // ----- the island: a short answer at the top of the screen, once the sheet that asked has gone -----
 let islT=0,islEl=null,islUndo=null;
 function toastOff(){
@@ -1888,7 +1900,8 @@ let fWk='';                                                       // with two pe
 function walRows(init){
   const f=$('#txf'),k=f.elements.k.value,a=parseAmt($('#f-a').value)||0,on=init!==undefined?init:(fW()||{}).value||'';
   if(init!==undefined)fWk=init&&WS?walKind(init).id:'';
-  const line=(w,name)=>{const aft=r2(walBal(w.id,editing)+(k==='i'?a:-a));return `<label class="wr"><input type="radio" name="w" value="${w.id}"${w.id===on?' checked':''}>${walIcon(w.id,'l')}<span class="wrn"><b>${esc(name)}</b><small>Has ${esc(money(walBal(w.id)))}</small></span><span class="wra${aft<0?' neg':''}">${esc(money(aft))}<small>after</small></span></label>`};
+  // each wallet as what it holds now -> what it would hold with this entry
+  const line=(w,name)=>{const aft=r2(walBal(w.id,editing)+(k==='i'?a:-a));return `<label class="wr"><input type="radio" name="w" value="${w.id}"${w.id===on?' checked':''}>${walIcon(w.id,'l')}<span class="wrn"><b>${esc(name)}</b></span><span class="wra wto"><small>${esc(money(walBal(w.id)))}</small><span class="warr" aria-label="after this entry">→</span><span class="${aft<0?'neg':''}">${esc(money(aft))}</span></span></label>`};
   if(!WS){$('#f-w').innerHTML=walList().map(w=>line(w,wal(w.id).name)).join('');return}
   // two people: first the kind (a wallet already chosen stays chosen underneath), then whose
   $('#f-w').innerHTML=fWk?walOrd(walList().filter(w=>w.k===fWk)).map(w=>line(w,w.o<0?'Common':w.o===walMe()?'Yours':WS.own[w.o]+"'s")).join('')
