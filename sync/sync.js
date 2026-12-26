@@ -18,7 +18,7 @@ const sySave=()=>{try{if(sy)localStorage.setItem(SK,JSON.stringify(sy));else loc
 // An older version of the app keeps only the entry fields it knows, so it drops newer ones (who added an entry, the person on a
 // debt) from what it receives. After an update the phone asks for the whole ledger once, and anything dropped comes back from
 // the server. Raise SY_V whenever an entry gains a field.
-const SY_V=6;
+const SY_V=7;
 if(sy&&sy.v!==SY_V){sy.since=0;sy.v=SY_V;sySave()}
 const canon=v=>JSON.stringify(v==null?null:v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(q=>[q,x[q]])):x);
 // A move between wallets travels as its own row ("meta|t:<id>"), one person's wallet amounts as "meta|wallets" and two

@@ -41,8 +41,11 @@ async function scRead(file){
     if(usd){list=scToUsd(got);cur='USD'}
     itWork=cleanItems([...itWork,...list]);
     if(cur)itCur=cur;
+    // the receipt's own total, in the same currency as its prices; a second receipt on the same entry adds to it
+    const tt=Number(b.total),tot=b.total!=null&&isFinite(tt)&&tt>=0&&tt<1e12?r2(usd?tt/SC_LBP:tt):null;
+    if(tot!=null)itTot=r2((itTot||0)+tot);
     drawItems();
-    say('Read '+itemCount(got.length)+' from the photo'+(usd?', prices turned into USD at '+SC_LBP.toLocaleString()+' L.L':'')+'. Remove any that are wrong.');
+    say('Read '+itemCount(got.length)+(tot!=null?' and a total of '+itemPrice(tot,itCur):'')+' from the photo'+(usd?', prices turned into USD at '+SC_LBP.toLocaleString()+' L.L':'')+'. Remove any that are wrong.');
   }catch(e){say(e&&e.message==='image'?'That file is not a picture.':SC_FAIL)}
   finally{btn.disabled=false;btn.textContent='Scan a receipt'}
 }
@@ -57,5 +60,5 @@ openItems=function(){
   scOpen();const st=$('#sc-st');st.textContent='';st.hidden=true;
   // a list kept in pounds (scanned before prices were turned into dollars) is shown in dollars; it is stored that way
   // only if the person saves
-  if(S.currency==='USD'&&itWork.length&&itCur&&scIsLbp(itCur,itWork)){itWork=scToUsd(itWork);itCur='USD';drawItems()}
+  if(S.currency==='USD'&&itWork.length&&itCur&&scIsLbp(itCur,itWork)){itWork=scToUsd(itWork);if(itTot!=null)itTot=r2(itTot/SC_LBP);itCur='USD';drawItems()}
 };

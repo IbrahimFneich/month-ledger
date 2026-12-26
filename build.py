@@ -28,7 +28,7 @@ if os.path.exists(SYNC_CONFIG):
     # done once the project's read-receipt function has its key and has read a real receipt.
     if cfg.get('scan'):
         js += '\n' + open(os.path.join(HERE, 'sync', 'scan.js'), encoding='utf-8').read()
-        for need in ("let fItems=[],fIcur='',itWork=[],itCur='';", 'function drawItems(', 'const cleanItems=', 'id="it-x"', 'function openItems(', 'const itemCount='):
+        for need in ("let fItems=[],fIcur='',itWork=[],itCur=''", 'function drawItems(', 'const cleanItems=', 'id="it-x"', 'function openItems(', 'const itemCount='):
             assert need in page, 'page no longer has: ' + need
     # every page name the sync layer leans on must still exist; fail the build loudly if the page moved on
     for need in ('function saveLocal(', 'function vSettings(', 'const loadSettings=', 'function clean(', 'const STATUS=',
